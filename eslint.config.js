@@ -29,5 +29,7 @@ export default defineConfig([
   {
     files: ['tests/**/*.{ts,tsx}', '*.config.ts'],
     languageOptions: { globals: globals.node },
+    // The opt-in live test reports model transcripts on the console.
+    rules: { 'no-console': 'off' },
   },
 ]);
