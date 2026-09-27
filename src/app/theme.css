@@ -136,6 +136,26 @@ body {
   color: var(--gc-text);
 }
 
+/*
+ * Side insets (notch, Dynamic Island, rounded corners, Android cutouts in landscape). Ionic's
+ * toolbars, items and tab bar pad themselves but the app's own blocks do not, so page content is
+ * inset once and the Ionic components inside it see no side insets.
+ */
+ion-content {
+  --padding-start: var(--ion-safe-area-left, 0px);
+  --padding-end: var(--ion-safe-area-right, 0px);
+}
+
+ion-content.ion-padding {
+  --padding-start: calc(var(--ion-padding, 16px) + var(--ion-safe-area-left, 0px));
+  --padding-end: calc(var(--ion-padding, 16px) + var(--ion-safe-area-right, 0px));
+}
+
+ion-content > * {
+  --ion-safe-area-left: 0px;
+  --ion-safe-area-right: 0px;
+}
+
 .num {
   font-variant-numeric: tabular-nums;
 }
