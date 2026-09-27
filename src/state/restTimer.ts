@@ -1,5 +1,9 @@
 import { create } from 'zustand';
-import { cancelRestNotification, scheduleRestNotification } from '@/services/restNotifications';
+import {
+  cancelRestNotification,
+  cancelRestNotificationIfActive,
+  scheduleRestNotification,
+} from '@/services/restNotifications';
 
 interface RestTimerState {
   /** Absolute end time so the countdown survives backgrounding and reloads. */
@@ -8,7 +12,10 @@ interface RestTimerState {
   label: string;
   start: (seconds: number, label?: string) => void;
   adjust: (seconds: number) => void;
+  /** Ends the rest on user request and cancels its notification. */
   stop: () => void;
+  /** Clears a rest that ran out; a pending notification survives while the app is in the background. */
+  expire: () => void;
 }
 
 const STORAGE_KEY = 'liftvane.restTimer';
@@ -69,5 +76,10 @@ export const useRestTimer = create<RestTimerState>((set, get) => ({
     set({ endsAt: null, durationSeconds: 0, label: '' });
     persist({ endsAt: null, durationSeconds: 0, label: '' });
     void cancelRestNotification().catch(reportNotificationError);
+  },
+  expire: () => {
+    set({ endsAt: null, durationSeconds: 0, label: '' });
+    persist({ endsAt: null, durationSeconds: 0, label: '' });
+    void cancelRestNotificationIfActive().catch(reportNotificationError);
   },
 }));

@@ -37,6 +37,11 @@ import type { DeepPartial } from '@/db/repositories/settings';
 import { getModelCatalog } from '@/services/coach';
 import { pickTextFile, shareTextFile } from '@/services/files';
 import {
+  getPreciseAlertStatus,
+  requestPreciseAlerts,
+  type PreciseAlertStatus,
+} from '@/services/restNotifications';
+import {
   isSecureStorageAvailable,
   getOpenRouterKey,
   removeOpenRouterKey,
@@ -155,6 +160,7 @@ function TrainingSettings() {
           ))}
         </IonSelect>
       </IonItem>
+      <PreciseRestAlerts />
       <IonItem>
         <IonSelect
           label="Week starts on"
@@ -201,6 +207,45 @@ function TrainingSettings() {
         </IonNote>
       </IonItem>
     </IonList>
+  );
+}
+
+/** Android only: without exact-alarm access the system may deliver rest alerts late. */
+function PreciseRestAlerts() {
+  const [presentToast] = useIonToast();
+  const [status, setStatus] = useState<PreciseAlertStatus | null>(null);
+
+  useEffect(() => {
+    getPreciseAlertStatus().then(setStatus, (error: unknown) =>
+      console.warn('Could not read the alarm permission', error),
+    );
+  }, []);
+
+  if (status !== 'granted' && status !== 'denied') return null;
+  const allow = () =>
+    requestPreciseAlerts().then(setStatus, (error: unknown) =>
+      presentToast({ message: errorMessage(error), duration: 3000, color: 'danger' }),
+    );
+  return (
+    <>
+      <IonItem lines={status === 'denied' ? 'none' : undefined}>
+        <IonLabel>Precise rest alerts</IonLabel>
+        {status === 'granted' ? (
+          <IonNote slot="end">On</IonNote>
+        ) : (
+          <IonButton slot="end" fill="clear" onClick={() => void allow()}>
+            Allow
+          </IonButton>
+        )}
+      </IonItem>
+      {status === 'denied' && (
+        <IonItem>
+          <IonNote style={{ padding: '6px 0', lineHeight: 1.4 }}>
+            Without “Alarms &amp; reminders” access, Android can deliver the end-of-rest alert late.
+          </IonNote>
+        </IonItem>
+      )}
+    </>
   );
 }
 

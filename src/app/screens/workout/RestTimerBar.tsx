@@ -9,7 +9,7 @@ const LINGER_MS = 4000;
 
 /** Countdown footer shown while resting between sets. */
 export function RestTimerBar() {
-  const { endsAt, durationSeconds, label, adjust, stop } = useRestTimer();
+  const { endsAt, durationSeconds, label, adjust, stop, expire } = useRestTimer();
   const now = useNow(250, endsAt !== null);
   const alerted = useRef<number | null>(null);
   const remaining = endsAt === null ? 0 : (endsAt - now) / 1000;
@@ -19,9 +19,9 @@ export function RestTimerBar() {
     if (!over || endsAt === null || alerted.current === endsAt) return;
     alerted.current = endsAt;
     successFeedback();
-    const id = setTimeout(stop, LINGER_MS);
+    const id = setTimeout(expire, LINGER_MS);
     return () => clearTimeout(id);
-  }, [over, endsAt, stop]);
+  }, [over, endsAt, expire]);
 
   if (endsAt === null) return null;
   const progress =
