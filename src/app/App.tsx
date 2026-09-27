@@ -9,6 +9,7 @@ import { FatalError } from '@/components/FatalError';
 import { Splash } from '@/components/Splash';
 import { openAppDatabase, type OpenedDatabase } from '@/db/open';
 import { getSettings, updateSettings, type DeepPartial } from '@/db/repositories/settings';
+import { useRevealFocusedField } from '@/hooks/useRevealFocusedField';
 import { startConnectivityMonitoring } from '@/state/connectivity';
 import type { AppSettings } from '@/types/settings';
 import { AppContext, type AppContextValue } from './AppContext';
@@ -67,6 +68,7 @@ function Bootstrapped() {
   const [settings, setSettings] = useState(initialSettings);
 
   useEffect(hideSplash, []);
+  useRevealFocusedField();
 
   useEffect(
     () =>
