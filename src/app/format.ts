@@ -81,6 +81,11 @@ export const formatMonth = (time: number) => monthFormatter.format(time);
 export const formatTime = (time: number) => timeFormatter.format(time);
 export const formatShortDate = (time: number) => shortDateFormatter.format(time);
 
+/** "1 set", "3 sets". */
+export function countLabel(count: number, singular: string, plural = `${singular}s`): string {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
+
 export function durationLabel(minutes: number): string {
   if (minutes < 60) return `${minutes} min`;
   return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} min`;

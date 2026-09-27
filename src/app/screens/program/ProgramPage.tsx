@@ -16,7 +16,7 @@ import {
 } from '@ionic/react';
 import { addOutline, ellipsisHorizontal } from 'ionicons/icons';
 import { useApp } from '@/app/AppContext';
-import { errorMessage } from '@/app/format';
+import { countLabel, errorMessage } from '@/app/format';
 import {
   addProgramDay,
   createProgram,
@@ -191,7 +191,7 @@ export function ProgramPage() {
                 <IonItem key={program.id}>
                   <IonLabel>
                     <h3>{program.name}</h3>
-                    <p>{program.dayCount} days</p>
+                    <p>{countLabel(program.dayCount, 'day')}</p>
                   </IonLabel>
                   <IonButton
                     slot="end"
@@ -212,7 +212,7 @@ export function ProgramPage() {
           <div key={template.id} className="gc-card">
             <div className="gc-spread">
               <h2 className="gc-title">{template.name}</h2>
-              <span className="gc-chip">{template.days.length} days</span>
+              <span className="gc-chip">{countLabel(template.days.length, 'day')}</span>
             </div>
             <p className="gc-subtitle" style={{ margin: '4px 0 8px' }}>
               {template.description}

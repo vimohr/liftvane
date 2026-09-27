@@ -16,7 +16,7 @@ import {
 import { trophy, trophyOutline } from 'ionicons/icons';
 import { useState } from 'react';
 import { useApp } from '@/app/AppContext';
-import { durationLabel, errorMessage, volumeLabel, weightLabel } from '@/app/format';
+import { countLabel, durationLabel, errorMessage, volumeLabel, weightLabel } from '@/app/format';
 import { useLiveQuery } from '@/hooks/useLiveQuery';
 import {
   applyProgressionUpdates,
@@ -127,11 +127,11 @@ export function WorkoutSummaryModal({ workoutId, onClose, onDismissed }: Props) 
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontWeight: 600 }}>{exercise.name}</div>
                     <div className="gc-list-meta num">
-                      {exercise.workingSets} sets
+                      {countLabel(exercise.workingSets, 'set')}
                       {exercise.bestSet && exercise.bestSet.weight > 0
                         ? ` · best ${exercise.bestSet.weight} ${settings.units} × ${exercise.bestSet.reps}`
                         : exercise.bestSet
-                          ? ` · best ${exercise.bestSet.reps} reps`
+                          ? ` · best ${countLabel(exercise.bestSet.reps, 'rep')}`
                           : ''}
                     </div>
                   </div>

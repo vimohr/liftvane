@@ -23,6 +23,7 @@ import {
 import { useState } from 'react';
 import { useApp } from '@/app/AppContext';
 import {
+  countLabel,
   errorMessage,
   formatLongDay,
   prescriptionLabel,
@@ -140,7 +141,7 @@ export function TodayPage() {
               <h2 className="gc-title" style={{ fontSize: 22 }}>
                 {nextDay.name}
               </h2>
-              <span className="gc-chip">{nextDay.exercises.length} exercises</span>
+              <span className="gc-chip">{countLabel(nextDay.exercises.length, 'exercise')}</span>
             </div>
             <ul style={{ listStyle: 'none', padding: 0, margin: '12px 0 14px' }}>
               {nextDay.exercises.map((slot, index) => {
@@ -282,7 +283,7 @@ export function TodayPage() {
                 <span className="gc-chip pr num">
                   {pr.weight > 0
                     ? `${pr.weight} ${settings.units} × ${pr.reps}`
-                    : `${pr.reps} reps`}
+                    : countLabel(pr.reps, 'rep')}
                 </span>
               </div>
             ))}

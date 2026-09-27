@@ -21,6 +21,7 @@ import { addOutline, statsChartOutline } from 'ionicons/icons';
 import { useMemo, useState } from 'react';
 import { useApp } from '@/app/AppContext';
 import {
+  countLabel,
   equipmentLabel,
   errorMessage,
   formatDay,
@@ -133,7 +134,7 @@ function ExercisesSegment() {
                 key={row.muscle}
                 className="gc-row"
                 style={{ padding: '4px 0' }}
-                aria-label={`${muscleLabel(row.muscle)}: ${row.current} sets this week, ${row.average} average`}
+                aria-label={`${muscleLabel(row.muscle)}: ${countLabel(row.current, 'set')} this week, ${row.average} average`}
               >
                 <span style={{ width: 92, flex: 'none', fontSize: 14 }}>
                   {muscleLabel(row.muscle)}
@@ -200,7 +201,7 @@ function ExercisesSegment() {
                   <h3>{exercise.name}</h3>
                   <p>
                     {usage
-                      ? `${usage.sessions} session${usage.sessions === 1 ? '' : 's'} · last ${relativeDay(usage.lastPerformed).toLowerCase()}`
+                      ? `${countLabel(usage.sessions, 'session')} · last ${relativeDay(usage.lastPerformed).toLowerCase()}`
                       : `${equipmentLabel(exercise.equipment)} · not trained yet`}
                   </p>
                 </IonLabel>

@@ -1,6 +1,6 @@
 import { IonButton, IonIcon } from '@ionic/react';
 import { timeOutline } from 'ionicons/icons';
-import { clockLabel } from '@/app/format';
+import { clockLabel, countLabel } from '@/app/format';
 import { useNow } from '@/hooks/useNow';
 import type { WorkoutDetail } from '@/types/domain';
 
@@ -21,7 +21,7 @@ export function ActiveWorkoutBanner({ workout }: { workout: WorkoutDetail }) {
         </span>
       </div>
       <p className="gc-subtitle num">
-        {done} of {sets.length} sets done
+        {done} of {countLabel(sets.length, 'set')} done
       </p>
       <IonButton expand="block" routerLink="/workout" style={{ marginTop: 12 }}>
         Resume workout

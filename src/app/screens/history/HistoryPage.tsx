@@ -15,7 +15,14 @@ import {
 import { calendarOutline } from 'ionicons/icons';
 import { Fragment, useState } from 'react';
 import { useApp } from '@/app/AppContext';
-import { durationLabel, formatDay, formatMonth, formatTime, volumeLabel } from '@/app/format';
+import {
+  countLabel,
+  durationLabel,
+  formatDay,
+  formatMonth,
+  formatTime,
+  volumeLabel,
+} from '@/app/format';
 import { listWorkoutSummaries } from '@/db/repositories/workouts';
 import { useLiveQuery } from '@/hooks/useLiveQuery';
 import { fromKg } from '@/training';
@@ -74,7 +81,7 @@ export function HistoryPage() {
                         ` · ${durationLabel(Math.round((workout.completedAt - workout.startedAt) / 60_000))}`}
                     </p>
                     <p className="num">
-                      {workout.completedSets} sets ·{' '}
+                      {countLabel(workout.completedSets, 'set')} ·{' '}
                       {volumeLabel(fromKg(workout.tonnage, settings.units), settings.units)}
                     </p>
                     <p>
