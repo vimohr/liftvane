@@ -13,9 +13,6 @@ const config: CapacitorConfig = {
       iosIsEncryption: false,
       androidIsEncryption: false,
     },
-    Keyboard: {
-      resizeOnFullScreen: true,
-    },
     SplashScreen: {
       // The app hides the splash once the database is open; the timeout is only a safety net.
       launchAutoHide: true,
