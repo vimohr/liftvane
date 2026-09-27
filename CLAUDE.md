@@ -49,18 +49,40 @@ AI coach over OpenRouter. Product brief: `IDEA.md`. Overview, decisions and setu
 ## Status
 
 - Verified: unit and integration tests, browser e2e (Chromium, phone profile), live free-model
-  test, Android debug APK build. Not yet verified: running on a device, simulator or emulator.
+  test, and the Android debug APK on an Android 16 emulator (Pixel 7 AVD, WebView 133): workout and
+  mocked coach flows, data and API key across force-stop and reboot, offline banner, rest
+  notification in the background, safe areas in portrait and landscape with a cutout, keyboard in
+  the logger and chat, dark mode, CORS from the WebView origin.
+- Not yet verified: the iOS simulator (Xcode 27.0 build 27A266a finds no downloadable simulator
+  runtime; update Xcode first), physical devices, and Android WebView 140+ (SystemBars then passes
+  insets through instead of padding the decor view).
 
-## Next step: testing on the Apple Silicon Mac
+## Android rest notifications
 
-Prerequisites: Xcode with an iOS Simulator runtime (`xcodebuild -downloadPlatform iOS`), Homebrew,
-Node 22+, JDK 21, and the Android SDK with an arm64 emulator image:
+- Android 14+ denies exact alarms by default. Rest notifications are scheduled exact only when the
+  user allowed them (Settings > Precise rest alerts); otherwise `isExactNotification: false`,
+  because the plugin would open the system settings on every `schedule()` call. Inexact alarms
+  arrive up to about 75 % of the rest late.
+- A rest that runs out cancels its pending notification only while the app is active
+  (`cancelRestNotificationIfActive`); JS timers keep running in the background.
+
+## Testing on the Apple Silicon Mac
+
+Toolchain on this Mac: `brew install openjdk@21` (keg-only) and
+`brew install --cask android-commandlinetools`, then:
 
 ```bash
+export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
+export ANDROID_HOME=/opt/homebrew/share/android-commandlinetools
+export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" "emulator" \
   "system-images;android-36;google_apis;arm64-v8a"
 avdmanager create avd -n liftvane -k "system-images;android-36;google_apis;arm64-v8a" -d pixel_7
 ```
+
+iOS also needs Xcode selected and licensed
+(`sudo xcode-select -s /Applications/Xcode.app/Contents/Developer && sudo xcodebuild -license accept`)
+and a simulator runtime (`xcodebuild -downloadPlatform iOS`).
 
 Plan:
 
@@ -71,9 +93,25 @@ Plan:
    `io.github.vimohr.liftvane`, take screenshots with `xcrun simctl io booted screenshot`. Drive the
    WebView through Appium's XCUITest driver (WEBVIEW context); debug builds are inspectable.
 3. Android: `npm run android:apk`, `emulator -avd liftvane -no-window -no-audio &`,
-   `adb install -r android/app/build/outputs/apk/debug/app-debug.apk`, start the app, then
-   `adb forward tcp:9222 localabstract:webview_devtools_remote_$(adb shell pidof io.github.vimohr.liftvane)`
-   and reuse the flows of `scripts/e2e/smoke.mjs` via Playwright `chromium.connectOverCDP('http://localhost:9222')`.
+   `adb install -r android/app/build/outputs/apk/debug/app-debug.apk`, start the app, then drive the
+   WebView with Playwright's Android API: `const [device] = await _android.devices()`,
+   `const page = await (await device.webView({ pkg: 'io.github.vimohr.liftvane' })).page()`, and
+   reuse the flows of `scripts/e2e/smoke.mjs`. `chromium.connectOverCDP` fails on Android WebView
+   (`Browser.setDownloadBehavior` is unsupported).
 4. Check on both: data survives force-stop and relaunch, the API key survives a restart
    (Keychain/Keystore), the offline banner in airplane mode, the rest-timer notification in the
    background, safe areas (edge-to-edge on Android) and keyboard handling in the logger and chat.
+
+Emulator pitfalls:
+
+- WebView GPU rasterization draws stale tiles on the macOS emulator (with host and SwiftShader GPU).
+  Use software raster for visual checks:
+  `adb shell "echo '_ --disable-gpu-rasterization' > /data/local/tmp/webview-command-line"`.
+- Playwright emulates `prefers-color-scheme: light`; call `page.emulateMedia({ colorScheme: null })`
+  before checking dark mode.
+- Bring the app to the front before driving it; Playwright's actionability checks wait for
+  animation frames, which a background WebView never renders.
+- Native dialogs (notification permission, system settings) need `adb shell uiautomator dump` and
+  `adb shell input tap`; tap inputs with `input tap` too, so the soft keyboard opens as for a user.
+- Airplane mode: `adb shell cmd connectivity airplane-mode enable`. Exact alarms for a test:
+  `adb shell appops set io.github.vimohr.liftvane SCHEDULE_EXACT_ALARM allow`.

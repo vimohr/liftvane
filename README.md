@@ -13,7 +13,8 @@ tools, and it cannot change anything without your approval.
 - **Workout logger**: sets with load, reps and RIR (or RPE). A "previous" column shows the last
   session and can be tapped to copy it. Unchecked sets are pre-filled from the set above, the plan
   or the last session. Also: warm-up sets, PR badges, and a rest timer that keeps an absolute end
-  time and schedules a local notification.
+  time and schedules a local notification. On Android 12+ the notification is on time only after
+  allowing **Settings → Precise rest alerts**; otherwise Android may deliver it late.
 - **Programs**: four templates (Upper / Lower, Full Body, Push / Pull / Legs, Beginner 5×5) plus a
   custom program editor with drag-to-reorder. Each exercise carries sets, rep range, target RIR,
   load, rest and a progression rule.
@@ -180,10 +181,11 @@ mocked, accepts the proposed change and checks that the program was updated.
 ## Status and next steps
 
 The IDEA.md definition-of-done flow works end to end in the browser preview (verified with
-headless Chromium) and in the tests. The Android project builds a debug APK. Still open:
+headless Chromium) and in the tests. The Android debug APK was checked on an Android 16 emulator:
+main flows, persistence across restarts, secure key storage, the offline banner, rest notifications,
+safe areas, keyboard handling and dark mode. Still open:
 
-- run on physical devices: the APK has not been started on a phone or emulator yet, and iOS needs a
-  Mac;
+- run on physical devices and on the iOS simulator;
 - a real OpenRouter key has not been exercised yet (see questions in the hand-off);
 - supersets, a plate calculator, CSV export, and summarization of long chat histories;
 - sync/backup to iCloud or Drive, and Health integrations (IDEA.md §23).
