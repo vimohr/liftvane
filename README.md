@@ -181,11 +181,11 @@ mocked, accepts the proposed change and checks that the program was updated.
 ## Status and next steps
 
 The IDEA.md definition-of-done flow works end to end in the browser preview (verified with
-headless Chromium) and in the tests. The Android debug APK was checked on an Android 16 emulator:
-main flows, persistence across restarts, secure key storage, the offline banner, rest notifications,
-safe areas, keyboard handling and dark mode. Still open:
+headless Chromium) and in the tests. The debug builds were checked on an Android 16 emulator and
+the iOS 27 simulator: main flows, persistence across restarts, secure key storage, the offline
+banner (Android only), rest notifications, safe areas, keyboard handling and dark mode. Still open:
 
-- run on physical devices and on the iOS simulator;
+- run on physical devices;
 - a real OpenRouter key has not been exercised yet (see questions in the hand-off);
 - supersets, a plate calculator, CSV export, and summarization of long chat histories;
 - sync/backup to iCloud or Drive, and Health integrations (IDEA.md §23).

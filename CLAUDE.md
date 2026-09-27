@@ -53,9 +53,17 @@ AI coach over OpenRouter. Product brief: `IDEA.md`. Overview, decisions and setu
   mocked coach flows, data and API key across force-stop and reboot, offline banner, rest
   notification in the background, safe areas in portrait and landscape with a cutout, keyboard in
   the logger and chat, dark mode, CORS from the WebView origin.
-- Not yet verified: the iOS simulator (Xcode 27.0 build 27A266a finds no downloadable simulator
-  runtime; update Xcode first), physical devices, and Android WebView 140+ (SystemBars then passes
-  insets through instead of padding the decor view).
+- Verified on the iOS 27.0 simulator (iPhone 18 Pro): the same flows and checks, except airplane
+  mode, which the simulator cannot toggle without taking the Mac offline.
+- Not yet verified: physical devices, and Android WebView 140+ (SystemBars then passes insets
+  through instead of padding the decor view).
+
+## Keyboard and safe areas
+
+- WebKit does not scroll a focused field back into view when the keyboard shrinks the web view,
+  and Chrome can stop a few pixels short; `useRevealFocusedField` re-checks after each shrink.
+- Ionic's toolbars, items and tab bar pad themselves for side insets. `theme.css` insets every
+  `ion-content` once and zeroes the side insets inside it; custom footers add them explicitly.
 
 ## Android rest notifications
 
@@ -82,13 +90,14 @@ avdmanager create avd -n liftvane -k "system-images;android-36;google_apis;arm64
 
 iOS also needs Xcode selected and licensed
 (`sudo xcode-select -s /Applications/Xcode.app/Contents/Developer && sudo xcodebuild -license accept`)
-and a simulator runtime (`xcodebuild -downloadPlatform iOS`).
+and a simulator runtime (`xcodebuild -downloadPlatform iOS`; right after the first-launch setup it
+reported "No downloadable was found" for about an hour, then worked unchanged; retry before digging).
 
 Plan:
 
 1. Baseline: `npm ci && npm run check && npm run e2e`.
 2. iOS: `npm run cap:sync`, then build for the simulator with `xcodebuild -project ios/App/App.xcodeproj
--scheme App -sdk iphonesimulator -derivedDataPath ios/DerivedData build`, install with
+-scheme App -sdk iphonesimulator -derivedDataPath ios/DerivedData -scmProvider system build`, install with
    `xcrun simctl install booted ios/DerivedData/Build/Products/Debug-iphonesimulator/App.app`, launch
    `io.github.vimohr.liftvane`, take screenshots with `xcrun simctl io booted screenshot`. Drive the
    WebView through Appium's XCUITest driver (WEBVIEW context); debug builds are inspectable.
@@ -115,3 +124,12 @@ Emulator pitfalls:
   `adb shell input tap`; tap inputs with `input tap` too, so the soft keyboard opens as for a user.
 - Airplane mode: `adb shell cmd connectivity airplane-mode enable`. Exact alarms for a test:
   `adb shell appops set io.github.vimohr.liftvane SCHEDULE_EXACT_ALARM allow`.
+
+Simulator pitfalls:
+
+- Without `-scmProvider system`, SwiftPM asks the login keychain for github.com credentials and
+  macOS shows a password prompt for each package; the packages are public, so Deny is safe.
+- Appium's async scripts time out after 0 ms unless `setTimeout({ script })` is set, and
+  `document.body.innerText` misses Ionic toasts, which render in shadow DOM.
+- `xcrun simctl io <udid> screenshot` omits the Dynamic Island unless `--mask=black` is passed.
+- `getDeliveredNotifications()` from the WebView confirms that a background notification fired.
