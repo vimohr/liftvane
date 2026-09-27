@@ -1,0 +1,112 @@
+.gc-chart {
+  position: relative;
+  width: 100%;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.gc-chart svg {
+  display: block;
+  overflow: visible;
+  outline: none;
+}
+
+.gc-chart svg:focus-visible {
+  outline: 2px solid var(--gc-accent);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+.gc-chart-grid {
+  stroke: var(--gc-grid);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.gc-chart-tick {
+  fill: var(--gc-text-3);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.gc-chart-value {
+  fill: var(--gc-text-2);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.gc-chart-line {
+  fill: none;
+  stroke: var(--gc-chart);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.gc-chart-dot {
+  fill: var(--gc-chart);
+  /* 2px surface ring keeps markers legible where they meet the line. */
+  stroke: var(--gc-surface);
+  stroke-width: 2;
+}
+
+.gc-chart-dot.active {
+  stroke-width: 2.5;
+}
+
+.gc-chart-crosshair {
+  stroke: var(--gc-text-3);
+  stroke-width: 1;
+  opacity: 0.6;
+}
+
+.gc-chart-bar {
+  fill: var(--gc-chart);
+  transition: opacity 120ms ease;
+}
+
+.gc-chart-bar-group:focus {
+  outline: none;
+}
+
+.gc-chart-bar-group:focus-visible .gc-chart-bar,
+.gc-chart-bar.active {
+  opacity: 0.8;
+}
+
+.gc-chart-tooltip {
+  position: absolute;
+  transform: translateX(-50%);
+  pointer-events: none;
+  background: var(--gc-surface);
+  border: 1px solid var(--gc-border);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  border-radius: 8px;
+  padding: 6px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  white-space: nowrap;
+  z-index: 2;
+}
+
+.gc-chart-tooltip strong {
+  font-size: 14px;
+  color: var(--gc-text);
+}
+
+.gc-chart-tooltip span {
+  font-size: 12px;
+  color: var(--gc-text-3);
+}
+
+.gc-chart-empty {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--gc-text-3);
+  font-size: 14px;
+  text-align: center;
+  padding: 0 16px;
+}

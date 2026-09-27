@@ -1,0 +1,30 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+coverage/
+*.tsbuildinfo
+
+# local environment and secrets
+.env
+.env.*
+!.env.example
+
+# native build artifacts (the android/ and ios/ projects themselves are tracked)
+android/app/build/
+android/build/
+android/.gradle/
+android/local.properties
+ios/App/Pods/
+ios/App/build/
+ios/DerivedData/
+
+# tooling
+playwright-report/
+test-results/
+*.log
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
