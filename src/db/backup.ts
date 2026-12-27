@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { Database } from './database';
-import type { SqlRow, SqlValue } from './driver';
+import type { SqlExecutor, SqlRow, SqlValue } from './driver';
 import { ValidationError } from './errors';
 import { getSchemaVersion } from './migrate';
 import { MIGRATIONS } from './migrations';
@@ -40,22 +40,24 @@ const COACH_TABLES: readonly TableName[] = [
  * into an open JSON format.
  */
 export async function exportBackup(
-  db: Database,
+  db: SqlExecutor,
   { includeCoachHistory = true, now = Date.now() }: ExportOptions = {},
 ): Promise<BackupFile> {
-  const schemaVersion = await getSchemaVersion(db);
-  const tables: Record<string, SqlRow[]> = {};
-  for (const table of TABLES_IN_DEPENDENCY_ORDER) {
-    if (!includeCoachHistory && COACH_TABLES.includes(table)) continue;
-    tables[table] = await db.query(`SELECT * FROM ${table} ORDER BY rowid`);
-  }
-  return {
-    format: BACKUP_FORMAT,
-    version: BACKUP_VERSION,
-    schemaVersion,
-    exportedAt: new Date(now).toISOString(),
-    tables,
-  };
+  return db.transaction(async (tx) => {
+    const schemaVersion = await getSchemaVersion(tx);
+    const tables: Record<string, SqlRow[]> = {};
+    for (const table of TABLES_IN_DEPENDENCY_ORDER) {
+      if (!includeCoachHistory && COACH_TABLES.includes(table)) continue;
+      tables[table] = await tx.query(`SELECT * FROM ${table} ORDER BY rowid`);
+    }
+    return {
+      format: BACKUP_FORMAT,
+      version: BACKUP_VERSION,
+      schemaVersion,
+      exportedAt: new Date(now).toISOString(),
+      tables,
+    };
+  });
 }
 
 export function parseBackup(raw: unknown): BackupFile {

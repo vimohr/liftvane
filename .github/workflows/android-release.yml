@@ -1,0 +1,75 @@
+name: Android release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag matching package.json, for example v0.1.0
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install dependencies and run checks
+        run: |
+          npm ci
+          npm run check
+      - name: Install Android SDK components
+        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'platform-tools'
+      - name: Load the permanent signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.LIFTVANE_KEYSTORE_BASE64 }}
+          KEYSTORE_PATH: ${{ runner.temp }}/liftvane-release.jks
+        run: |
+          node --input-type=module <<'JS'
+          import { writeFileSync } from 'node:fs';
+          if (!process.env.KEYSTORE_BASE64) throw new Error('Configure LIFTVANE_KEYSTORE_BASE64 from the original signing key.');
+          writeFileSync(process.env.KEYSTORE_PATH, Buffer.from(process.env.KEYSTORE_BASE64, 'base64'), { mode: 0o600 });
+          JS
+      - name: Build and verify a signed APK and update metadata
+        env:
+          LIFTVANE_KEYSTORE_PATH: ${{ runner.temp }}/liftvane-release.jks
+          LIFTVANE_KEYSTORE_PASSWORD: ${{ secrets.LIFTVANE_KEYSTORE_PASSWORD }}
+          LIFTVANE_KEY_ALIAS: ${{ secrets.LIFTVANE_KEY_ALIAS }}
+          LIFTVANE_KEY_PASSWORD: ${{ secrets.LIFTVANE_KEY_PASSWORD }}
+          LIFTVANE_SIGNING_CERT_SHA256: ${{ vars.LIFTVANE_SIGNING_CERT_SHA256 }}
+        run: npm run android:release
+      - name: Verify compatibility with the previous published release
+        env:
+          GH_TOKEN: ${{ secrets.LIFTVANE_RELEASE_TOKEN || github.token }}
+        run: node scripts/android/check-release.mjs "$RELEASE_TAG"
+      - name: Create a draft release for review
+        env:
+          GH_TOKEN: ${{ secrets.LIFTVANE_RELEASE_TOKEN || github.token }}
+        run: |
+          UPDATE_REPOSITORY="$(node --input-type=module -e 'import { readReleaseConfig } from "./scripts/android/common.mjs"; process.stdout.write(readReleaseConfig().repository)')"
+          gh release create "$RELEASE_TAG" artifacts/android/"$RELEASE_TAG"/*.apk \
+            artifacts/android/"$RELEASE_TAG"/update.json artifacts/android/"$RELEASE_TAG"/SHA256SUMS \
+            --repo "$UPDATE_REPOSITORY" --draft --verify-tag --title "Liftvane $RELEASE_TAG" \
+            --notes 'Install this APK over the existing app. Keep Liftvane installed to preserve your workouts. Android will ask you to confirm the update.'

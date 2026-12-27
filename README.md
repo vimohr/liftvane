@@ -58,12 +58,20 @@ Upper / Lower training so the charts and the coach have something to work with.
 ```bash
 npm run cap:sync           # build the web bundle and copy it into android/ and ios/
 npx cap open android       # open in Android Studio, then Run
-# or, from the command line with ANDROID_HOME set:
-cd android && ./gradlew assembleDebug   # APK in android/app/build/outputs/apk/debug/
+# or build and safely install from the command line:
+npm run android:apk
+npm run android:install -- android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Install the debug APK on a phone with `adb install -r android/app/build/outputs/apk/debug/app-debug.apk`,
-or copy the file to the phone and open it.
+The APK is in `android/app/build/outputs/apk/debug/`. The install command checks the existing app's
+signing key and version before updating in place. Keep the original signing key and keep the app
+installed to preserve workouts. You can also copy the APK to the phone and open it.
+
+Android checks for compatible updates through public GitHub Releases without Google Play. Settings
+has a manual check; downloads wait until the workout is finished and a backup has been saved and
+verified. Signed release builds, signing continuity for an existing debug installation, release
+versioning, GitHub Actions setup, and recovery safeguards are in
+[Android releases](docs/android-releases.md).
 
 ### iOS
 

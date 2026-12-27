@@ -1,11 +1,25 @@
 import { SplashScreen } from '@capacitor/splash-screen';
-import { IonButton, IonContent, IonIcon, IonPage } from '@ionic/react';
-import { useEffect } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { IonButton, IonContent, IonIcon, IonPage, useIonToast } from '@ionic/react';
+import { useEffect, useState } from 'react';
 import { alertCircleOutline } from 'ionicons/icons';
 import { DatabaseTooNewError, MigrationError } from '@/db/migrate';
 import { errorMessage } from '@/app/format';
+import { exportLatestRecoveryBackup } from '@/services/updateBackups';
 
 export function FatalError({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+  const [exporting, setExporting] = useState(false);
+  const [presentToast] = useIonToast();
+  const exportRecovery = async () => {
+    setExporting(true);
+    try {
+      await exportLatestRecoveryBackup();
+    } catch (error) {
+      await presentToast({ message: errorMessage(error), duration: 5000, color: 'danger' });
+    } finally {
+      setExporting(false);
+    }
+  };
   useEffect(() => {
     SplashScreen.hide().catch((hideError: unknown) =>
       console.warn('Could not hide the splash screen', hideError),
@@ -32,6 +46,11 @@ export function FatalError({ error, onRetry }: { error: unknown; onRetry?: () =>
             {errorMessage(error)}
           </p>
           {onRetry && <IonButton onClick={onRetry}>Try again</IonButton>}
+          {Capacitor.getPlatform() === 'android' && (
+            <IonButton fill="outline" disabled={exporting} onClick={() => void exportRecovery()}>
+              Export recovery backup
+            </IonButton>
+          )}
         </div>
       </IonContent>
     </IonPage>

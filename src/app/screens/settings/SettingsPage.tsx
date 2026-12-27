@@ -59,6 +59,10 @@ import {
   type CoachingStyle,
   type ExperienceLevel,
 } from '@/types/settings';
+import packageInfo from '../../../../package.json';
+import { useAppUpdates } from '@/state/appUpdates';
+import { AndroidUpdateSettings } from './AndroidUpdateSettings';
+import { clearRecoveryBackups } from '@/services/updateBackups';
 
 const STYLE_LABELS: Record<CoachingStyle, string> = {
   general: 'General strength',
@@ -76,6 +80,8 @@ const INCREMENT_LABELS = {
 } as const;
 
 export function SettingsPage() {
+  const version =
+    useAppUpdates((state) => state.result?.installed.versionName) ?? packageInfo.version;
   return (
     <IonPage>
       <IonHeader>
@@ -90,13 +96,14 @@ export function SettingsPage() {
         <TrainingSettings />
         <ProfileSettings />
         <CoachSettings />
+        <AndroidUpdateSettings />
         <DataSettings />
         <p
           className="gc-list-meta"
           style={{ textAlign: 'center', padding: '8px 24px 24px', lineHeight: 1.5 }}
         >
-          Liftvane 0.1.0 · Your training data is stored only on this device. The AI coach,
-          when enabled, sends only the data a question needs to OpenRouter.
+          Liftvane {version} · Your training data is stored only on this device. The AI coach, when
+          enabled, sends only the data a question needs to OpenRouter.
         </p>
       </IonContent>
     </IonPage>
@@ -554,7 +561,7 @@ function CoachSettings() {
 }
 
 function DataSettings() {
-  const { db, flush } = useApp();
+  const { db, flush, platform } = useApp();
   const [presentAlert] = useIonAlert();
   const [presentToast] = useIonToast();
   const [loadingDemo, setLoadingDemo] = useState(false);
@@ -685,7 +692,8 @@ function DataSettings() {
                 text: 'Delete everything',
                 role: 'destructive',
                 handler: () => {
-                  wipeAllData(db)
+                  (platform === 'android' ? clearRecoveryBackups() : Promise.resolve())
+                    .then(() => wipeAllData(db))
                     .then(() => flush?.())
                     .then(() => presentToast({ message: 'All data deleted.', duration: 2000 }))
                     .catch(fail);

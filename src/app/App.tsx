@@ -1,16 +1,19 @@
 import { App as CapacitorApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { IonApp, IonRouterOutlet, useIonRouter } from '@ionic/react';
 import { IonReactRouter } from '@ionic/react-router';
 import { Suspense, use, useCallback, useEffect, useMemo, useState } from 'react';
 import { Navigate, Route } from 'react-router-dom';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { AndroidUpdateNotice } from '@/components/AndroidUpdateNotice';
 import { FatalError } from '@/components/FatalError';
 import { Splash } from '@/components/Splash';
 import { openAppDatabase, type OpenedDatabase } from '@/db/open';
 import { getSettings, updateSettings, type DeepPartial } from '@/db/repositories/settings';
 import { useRevealFocusedField } from '@/hooks/useRevealFocusedField';
 import { startConnectivityMonitoring } from '@/state/connectivity';
+import { savePreMigrationSnapshot } from '@/services/updateBackups';
 import type { AppSettings } from '@/types/settings';
 import { AppContext, type AppContextValue } from './AppContext';
 import { ExerciseDetailPage } from './screens/progress/ExerciseDetailPage';
@@ -24,9 +27,13 @@ interface Boot {
 }
 
 async function boot(): Promise<Boot> {
-  const opened = await openAppDatabase();
+  const opened = await openAppDatabase({
+    beforeSchemaUpgrade: async (db, _from, to) => {
+      if (Capacitor.getPlatform() === 'android') await savePreMigrationSnapshot(db, to);
+    },
+  });
   const settings = await getSettings(opened.db);
-  // Connectivity only drives the AI tab; a failure must not block workout logging.
+  // Connectivity drives the coach and optional updates; a failure must not block logging.
   startConnectivityMonitoring().catch((error: unknown) =>
     console.warn('Network status unavailable', error),
   );
@@ -110,6 +117,7 @@ function Bootstrapped() {
     <AppContext value={value}>
       <IonReactRouter>
         <HardwareBackButton />
+        <AndroidUpdateNotice />
         <IonRouterOutlet>
           <Route path="/tabs/*" element={<Tabs />} />
           <Route path="/workout" element={<WorkoutPage />} />

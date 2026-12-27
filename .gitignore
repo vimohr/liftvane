@@ -3,6 +3,10 @@ node_modules/
 
 # build output
 dist/
+artifacts/
+.local/
+*.jks
+*.keystore
 coverage/
 *.tsbuildinfo
 
@@ -10,6 +14,7 @@ coverage/
 .env
 .env.*
 !.env.example
+!.env.android.example
 
 # native build artifacts (the android/ and ios/ projects themselves are tracked)
 android/app/build/

@@ -1,5 +1,7 @@
 import type { Database } from './database';
+import type { SqlExecutor } from './driver';
 import { MIGRATIONS, type Migration } from './migrations';
+import { assertLoggedDataPreserved, captureLoggedData } from './upgradeGuard';
 
 export class MigrationError extends Error {
   constructor(
@@ -26,34 +28,45 @@ export class DatabaseTooNewError extends Error {
   }
 }
 
-export async function getSchemaVersion(db: Database): Promise<number> {
+export async function getSchemaVersion(db: SqlExecutor): Promise<number> {
   const rows = await db.query<{ user_version: number }>('PRAGMA user_version');
   return Number(rows[0]?.user_version ?? 0);
 }
 
 /**
- * Applies pending migrations, each in its own transaction together with the version bump, so a
- * failed migration leaves the database at the previous version.
+ * Applies all pending migrations in one transaction. A failure, including a later migration,
+ * leaves the schema and every logged row at the version opened by this app.
  */
 export async function migrate(
   db: Database,
   migrations: readonly Migration[] = MIGRATIONS,
+  options: { beforeUpgrade?: (from: number, to: number) => Promise<void> } = {},
 ): Promise<{ from: number; to: number }> {
   const from = await getSchemaVersion(db);
   const latest = migrations.at(-1)?.version ?? 0;
   if (from > latest) {
     throw new DatabaseTooNewError(from, latest);
   }
-  for (const migration of migrations) {
-    if (migration.version <= from) continue;
-    try {
-      await db.transaction(async (tx) => {
-        await tx.execScript(migration.sql);
-        await tx.execScript(`PRAGMA user_version = ${Math.trunc(migration.version)}`);
-      });
-    } catch (error) {
-      throw new MigrationError(migration, error);
-    }
+  const pending = migrations.filter((migration) => migration.version > from);
+  if (pending.length > 0) {
+    // A failed backup must stop the upgrade before it changes the existing database.
+    if (from > 0) await options.beforeUpgrade?.(from, latest);
+    await db.transaction(async (tx) => {
+      const loggedData = from > 0 ? await captureLoggedData(tx) : [];
+      for (const migration of pending) {
+        try {
+          await tx.execScript(migration.sql);
+          await tx.execScript(`PRAGMA user_version = ${Math.trunc(migration.version)}`);
+        } catch (error) {
+          throw new MigrationError(migration, error);
+        }
+      }
+      try {
+        await assertLoggedDataPreserved(tx, loggedData);
+      } catch (error) {
+        throw new MigrationError(pending.at(-1)!, error);
+      }
+    });
   }
   return { from, to: Math.max(from, latest) };
 }

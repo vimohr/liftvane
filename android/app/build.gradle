@@ -1,5 +1,21 @@
 apply plugin: 'com.android.application'
 
+def releaseInfo = new groovy.json.JsonSlurper().parse(rootProject.file('release.json'))
+def packageInfo = new groovy.json.JsonSlurper().parse(rootProject.file('../package.json'))
+if (!(releaseInfo.versionCode instanceof Number) || releaseInfo.versionCode < 1 ||
+    releaseInfo.versionCode > 2100000000 || releaseInfo.versionCode != releaseInfo.versionCode.intValue()) {
+    throw new GradleException('android/release.json must contain a positive integer versionCode')
+}
+if (!(releaseInfo.repository ==~ /[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+/)) {
+    throw new GradleException('android/release.json must contain a GitHub owner/repository')
+}
+def signingValues = ['LIFTVANE_KEYSTORE_PATH', 'LIFTVANE_KEYSTORE_PASSWORD',
+    'LIFTVANE_KEY_ALIAS', 'LIFTVANE_KEY_PASSWORD'].collectEntries { [(it): System.getenv(it)] }
+def releaseRequested = gradle.startParameter.taskNames.any { it.toLowerCase().contains('release') }
+if (releaseRequested && signingValues.values().any { !it }) {
+    throw new GradleException('Release signing is required. See docs/android-releases.md. Never replace an installed app by uninstalling it.')
+}
+
 android {
     namespace = "io.github.vimohr.liftvane"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +23,9 @@ android {
         applicationId "io.github.vimohr.liftvane"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode releaseInfo.versionCode.intValue()
+        versionName packageInfo.version
+        buildConfigField 'String', 'UPDATE_REPOSITORY', '"' + releaseInfo.repository + '"'
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,8 +33,22 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    buildFeatures {
+        buildConfig true
+    }
+    signingConfigs {
+        liftvaneRelease {
+            if (signingValues.values().every { it }) {
+                storeFile file(signingValues.LIFTVANE_KEYSTORE_PATH)
+                storePassword signingValues.LIFTVANE_KEYSTORE_PASSWORD
+                keyAlias signingValues.LIFTVANE_KEY_ALIAS
+                keyPassword signingValues.LIFTVANE_KEY_PASSWORD
+            }
+        }
+    }
     buildTypes {
         release {
+            signingConfig signingConfigs.liftvaneRelease
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

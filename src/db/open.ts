@@ -37,7 +37,11 @@ async function openBrowserDriver(): Promise<{ driver: SqlDriver; flush: () => Pr
  * exercise library. Native platforms use SQLite through Capacitor; the browser preview uses
  * sql.js persisted to IndexedDB.
  */
-export async function openAppDatabase(): Promise<OpenedDatabase> {
+export async function openAppDatabase(
+  options: {
+    beforeSchemaUpgrade?: (db: Database, from: number, to: number) => Promise<void>;
+  } = {},
+): Promise<OpenedDatabase> {
   const platform = Capacitor.getPlatform();
   let db: Database;
   let flush: (() => Promise<void>) | undefined;
@@ -49,7 +53,9 @@ export async function openAppDatabase(): Promise<OpenedDatabase> {
     db = new Database(browser.driver);
     flush = browser.flush;
   }
-  await migrate(db);
+  await migrate(db, undefined, {
+    beforeUpgrade: (from, to) => options.beforeSchemaUpgrade?.(db, from, to) ?? Promise.resolve(),
+  });
   await seedExercises(db);
   return { db, platform, flush };
 }
