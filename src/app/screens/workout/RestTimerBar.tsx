@@ -1,7 +1,9 @@
 import { IonButton, IonFooter } from '@ionic/react';
 import { useEffect, useRef } from 'react';
+import { useApp } from '@/app/AppContext';
 import { clockLabel } from '@/app/format';
 import { useNow } from '@/hooks/useNow';
+import { useWakeLock } from '@/hooks/useWakeLock';
 import { successFeedback } from '@/services/haptics';
 import { useRestTimer } from '@/state/restTimer';
 
@@ -9,11 +11,15 @@ const LINGER_MS = 4000;
 
 /** Countdown footer shown while resting between sets. */
 export function RestTimerBar() {
+  const { platform } = useApp();
   const { endsAt, durationSeconds, label, adjust, stop, expire } = useRestTimer();
   const now = useNow(250, endsAt !== null);
   const alerted = useRef<number | null>(null);
   const remaining = endsAt === null ? 0 : (endsAt - now) / 1000;
   const over = endsAt !== null && remaining <= 0;
+  // The native apps schedule a notification. A web app cannot, and a locked phone would hide the
+  // end of the rest.
+  useWakeLock(platform === 'web' && endsAt !== null);
 
   useEffect(() => {
     if (!over || endsAt === null || alerted.current === endsAt) return;

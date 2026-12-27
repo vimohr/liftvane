@@ -12,8 +12,8 @@ function ensurePrefix(): Promise<void> {
 }
 
 /**
- * True when secrets are protected by the platform (iOS Keychain / Android Keystore). The browser
- * preview falls back to localStorage, which is not secure.
+ * True when secrets are protected by the platform (iOS Keychain / Android Keystore). The web app
+ * falls back to localStorage, which is not encrypted.
  */
 export const isSecureStorageAvailable = (): boolean => Capacitor.isNativePlatform();
 

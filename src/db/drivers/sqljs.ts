@@ -18,7 +18,7 @@ const SAVE_DEBOUNCE_MS = 250;
 /**
  * SQLite driver backed by sql.js (WebAssembly).
  *
- * Used for the browser preview and for tests. sql.js keeps the database in memory, so an optional
+ * Used for the web app and for tests. sql.js keeps the database in memory, so an optional
  * persistence adapter receives a full database image after writes (debounced).
  */
 export class SqlJsDriver implements SqlDriver {
@@ -28,7 +28,7 @@ export class SqlJsDriver implements SqlDriver {
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   /** Chain of background saves; never rejects so later saves always run. */
   private saveChain: Promise<void> = Promise.resolve();
-  private readonly persistence: SqlJsPersistence | null;
+  private persistence: SqlJsPersistence | null;
   private readonly onPersistError: (error: unknown) => void;
 
   private constructor(
@@ -105,6 +105,13 @@ export class SqlJsDriver implements SqlDriver {
   async close(): Promise<void> {
     await this.flush();
     this.db.close();
+  }
+
+  /** Stops saving for good and drops pending changes; the stored image now belongs to another window. */
+  detach(): void {
+    this.persistence = null;
+    if (this.saveTimer !== null) clearTimeout(this.saveTimer);
+    this.saveTimer = null;
   }
 
   /** Returns the serialized database image. */

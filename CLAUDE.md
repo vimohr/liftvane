@@ -1,14 +1,17 @@
 # Liftvane: notes for Claude Code sessions
 
-Local-first strength-training app (Ionic React 9 + Capacitor 8, SQLite on device) with an optional
-AI coach over OpenRouter. Product brief: `IDEA.md`. Overview, decisions and setup: `README.md`.
+Local-first strength-training app (Ionic React 9, SQLite on device) with an optional AI coach over
+OpenRouter. It ships as an installable web app (the way to install it on an iPhone, without Xcode)
+and as Capacitor 8 native apps. Product brief: `IDEA.md`. Overview, decisions and setup: `README.md`.
 
 ## Commands
 
 - `npm run check`: typecheck, lint and unit tests (also the pre-commit hook, `scripts/pre-commit.sh`;
   install it with `ln -sf ../../scripts/pre-commit.sh .git/hooks/pre-commit`).
-- `npm run dev` / `npm run build`: browser preview (sql.js + IndexedDB) and production bundle.
-- `npm run e2e`: Playwright smoke test of the built app (workout flow, coach flow with OpenRouter mocked).
+- `npm run dev` / `npm run build`: development server and production bundle. One bundle serves the web
+  app (sql.js + IndexedDB) and the native apps.
+- `npm run e2e`: Playwright tests of the built app in Chromium (Pixel 7) and WebKit (iPhone 15): workout
+  flow, coach flow with OpenRouter mocked, and the web app (offline, update, two windows).
 - `npm run test:live`: opt-in test against real free OpenRouter models (see below).
 - `npm run cap:sync`, `npm run android:apk`, `npx cap open ios`.
 
@@ -39,6 +42,21 @@ AI coach over OpenRouter. Product brief: `IDEA.md`. Overview, decisions and setu
 - Repository functions take a `SqlExecutor`; `Database` serializes access and nested
   transactions join the outer one. Never call the outer `Database` inside a transaction callback.
 
+## Web app rules
+
+- `.github/workflows/pages.yml` publishes `dist/` to GitHub Pages, under a sub-path. Keep asset paths
+  relative (`base: './'`) and routes in the hash; do not add a `<base>` tag.
+- Other apps can share the origin (`vimohr.github.io`), so the manifest `id`, storage keys, database
+  and lock names must contain `liftvane`.
+- Each save writes the whole sql.js image, so only one window may have the database open
+  (`services/instanceLock.ts`); the newest window wins and older ones save, close and say so.
+- The service worker (`services/serviceWorker.ts`) runs in production web builds only. A new version
+  waits for the user; the prompt stays hidden during a workout.
+- On iOS an installed web app has storage separate from Safari. There is no install prompt event, no
+  vibration and no scheduled notification, so the rest timer holds a screen wake lock instead.
+- `interactive-widget=resizes-content` in the viewport makes Chrome on Android shrink the layout above
+  the keyboard; the native WebView behaves the same with and without it.
+
 ## Native SQLite plugin constraints
 
 - Android splits migration scripts on ";\n" and strips `--` comments per line: end every statement
@@ -48,15 +66,18 @@ AI coach over OpenRouter. Product brief: `IDEA.md`. Overview, decisions and setu
 
 ## Status
 
-- Verified: unit and integration tests, browser e2e (Chromium, phone profile), live free-model
+- Verified: unit and integration tests, browser e2e (Chromium and WebKit phone profiles), live free-model
   test, and the Android debug APK on an Android 16 emulator (Pixel 7 AVD, WebView 133): workout and
   mocked coach flows, data and API key across force-stop and reboot, offline banner, rest
   notification in the background, safe areas in portrait and landscape with a cutout, keyboard in
   the logger and chat, dark mode, CORS from the WebView origin.
 - Verified on the iOS 27.0 simulator (iPhone 18 Pro): the same flows and checks, except airplane
   mode, which the simulator cannot toggle without taking the Mac offline.
-- Not yet verified: physical devices, and Android WebView 140+ (SystemBars then passes insets
-  through instead of padding the decor view).
+- Verified for the web app in Chrome 133 on the same emulator: install from the app's button, start
+  from the home screen without a server, data across force-stop, update after a restart, keyboard.
+- Not yet verified: physical devices, the web app in Safari on an iPhone (only Playwright's WebKit),
+  and Android WebView 140+ (SystemBars then passes insets through instead of padding the decor
+  view).
 
 ## Keyboard and safe areas
 
@@ -110,6 +131,12 @@ Plan:
 4. Check on both: data survives force-stop and relaunch, the API key survives a restart
    (Keychain/Keystore), the offline banner in airplane mode, the rest-timer notification in the
    background, safe areas (edge-to-edge on Android) and keyboard handling in the logger and chat.
+
+Web app in the emulator's Chrome: serve `dist/`, `adb reverse tcp:4173 tcp:4173` and open
+`http://localhost:4173/`. On localhost Chrome adds a shortcut instead of a WebAPK. Skip its first-run
+screens with `chrome --disable-fre` in `/data/local/tmp/chrome-command-line` plus
+`adb shell am set-debug-app --persistent com.android.chrome`; drive it with `connectOverCDP` through
+`adb forward tcp:9333 localabstract:chrome_devtools_remote`.
 
 Emulator pitfalls:
 

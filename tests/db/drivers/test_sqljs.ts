@@ -71,6 +71,16 @@ describe('SqlJsDriver', () => {
     await expect(driver.run("INSERT INTO c VALUES ('missing')")).rejects.toThrow(/FOREIGN KEY/);
   });
 
+  it('never overwrites the stored image after it was detached', async () => {
+    const persistence = memoryPersistence();
+    const driver = await SqlJsDriver.create(await loadSqlJs(), { persistence });
+    await driver.execScript('CREATE TABLE t (x INTEGER)');
+    driver.detach();
+    await driver.run('INSERT INTO t VALUES (1)');
+    await driver.close();
+    expect(persistence.saves).toBe(0);
+  });
+
   it('reports background save failures to the handler and retries on flush', async () => {
     vi.useFakeTimers();
     try {

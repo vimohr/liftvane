@@ -42,6 +42,7 @@ import {
 import { useLiveQuery } from '@/hooks/useLiveQuery';
 import { useNow } from '@/hooks/useNow';
 import { evaluateSlotProgression, getRecentPRs, getWeekComparison } from '@/services/insights';
+import { InstallHint } from '@/components/InstallHint';
 import type { ProgramDayDetail } from '@/types/domain';
 import { ActiveWorkoutBanner } from './ActiveWorkoutBanner';
 
@@ -132,6 +133,7 @@ export function TodayPage() {
           {formatLongDay(now)}
         </p>
 
+        {!inProgress && <InstallHint />}
         {inProgress && <ActiveWorkoutBanner workout={inProgress} />}
 
         {!inProgress && program && nextDay && (

@@ -2,18 +2,23 @@ import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { IonApp, IonRouterOutlet, useIonRouter } from '@ionic/react';
-import { IonReactRouter } from '@ionic/react-router';
+import { IonReactHashRouter } from '@ionic/react-router';
 import { Suspense, use, useCallback, useEffect, useMemo, useState } from 'react';
 import { Navigate, Route } from 'react-router-dom';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { AndroidUpdateNotice } from '@/components/AndroidUpdateNotice';
 import { FatalError } from '@/components/FatalError';
+import { OpenElsewhere } from '@/components/OpenElsewhere';
 import { Splash } from '@/components/Splash';
+import { WebAppNotices } from '@/components/WebAppNotices';
 import { openAppDatabase, type OpenedDatabase } from '@/db/open';
 import { getSettings, updateSettings, type DeepPartial } from '@/db/repositories/settings';
 import { useRevealFocusedField } from '@/hooks/useRevealFocusedField';
+import { acquireInstanceLock } from '@/services/instanceLock';
+import { requestPersistentStorage } from '@/services/webPlatform';
 import { startConnectivityMonitoring } from '@/state/connectivity';
 import { savePreMigrationSnapshot } from '@/services/updateBackups';
+import { useWebApp } from '@/state/webApp';
 import type { AppSettings } from '@/types/settings';
 import { AppContext, type AppContextValue } from './AppContext';
 import { ExerciseDetailPage } from './screens/progress/ExerciseDetailPage';
@@ -26,8 +31,33 @@ interface Boot {
   settings: AppSettings;
 }
 
+/** Another window opened the web app: unmount the screens, then save and close the database. */
+async function handOver(): Promise<void> {
+  useWebApp.setState({ handedOver: true });
+  const { opened } = await getBoot();
+  await opened.db.close();
+}
+
+function abandon(): void {
+  useWebApp.setState({ handedOver: true });
+  getBoot().then(
+    ({ opened }) => opened.detach?.(),
+    (error: unknown) => console.error('The database had not been opened', error),
+  );
+}
+
 async function boot(): Promise<Boot> {
+  if (!Capacitor.isNativePlatform()) {
+    await acquireInstanceLock({ onRequested: handOver, onForced: abandon });
+    requestPersistentStorage().catch((error: unknown) =>
+      console.warn('Could not request persistent storage', error),
+    );
+  }
   const opened = await openAppDatabase({
+    onPersistError: (error) => {
+      console.error('Could not save browser data', error);
+      useWebApp.setState({ saveFailed: true });
+    },
     beforeSchemaUpgrade: async (db, _from, to) => {
       if (Capacitor.getPlatform() === 'android') await savePreMigrationSnapshot(db, to);
     },
@@ -45,10 +75,18 @@ const getBoot = () => (bootPromise ??= boot());
 
 export function App() {
   const [attempt, setAttempt] = useState(0);
+  const handedOver = useWebApp((state) => state.handedOver);
   const retry = () => {
     bootPromise = null;
     setAttempt((value) => value + 1);
   };
+  if (handedOver) {
+    return (
+      <IonApp>
+        <OpenElsewhere />
+      </IonApp>
+    );
+  }
   return (
     <IonApp>
       <ErrorBoundary
@@ -92,7 +130,10 @@ function Bootstrapped() {
     if (!flush) return;
     const onHide = () => {
       if (document.visibilityState === 'hidden') {
-        flush().catch((error: unknown) => console.error('Could not save browser data', error));
+        flush().catch((error: unknown) => {
+          console.error('Could not save browser data', error);
+          useWebApp.setState({ saveFailed: true });
+        });
       }
     };
     document.addEventListener('visibilitychange', onHide);
@@ -115,9 +156,11 @@ function Bootstrapped() {
 
   return (
     <AppContext value={value}>
-      <IonReactRouter>
+      {/* Hash routes need no server rewrites, so a static host can serve the app from any path. */}
+      <IonReactHashRouter>
         <HardwareBackButton />
         <AndroidUpdateNotice />
+        <WebAppNotices />
         <IonRouterOutlet>
           <Route path="/tabs/*" element={<Tabs />} />
           <Route path="/workout" element={<WorkoutPage />} />
@@ -126,7 +169,7 @@ function Bootstrapped() {
           <Route path="/" element={<Navigate to="/tabs/today" replace />} />
           <Route path="*" element={<Navigate to="/tabs/today" replace />} />
         </IonRouterOutlet>
-      </IonReactRouter>
+      </IonReactHashRouter>
     </AppContext>
   );
 }

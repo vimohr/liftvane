@@ -1,10 +1,11 @@
 import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
+import { isIos } from './webPlatform';
 
 /**
- * Hands a text file to the user: the native share sheet on iOS/Android (save to Files, Drive,
- * mail, ...) or a download in the browser preview.
+ * Hands a text file to the user: the share sheet in the native apps and in the web app on iOS
+ * (save to Files, Drive, mail, ...), or a download in other browsers.
  */
 export async function shareTextFile(
   filename: string,
@@ -21,7 +22,18 @@ export async function shareTextFile(
     await Share.share({ title: filename, url: written.uri, dialogTitle: 'Save backup' });
     return;
   }
-  const url = URL.createObjectURL(new Blob([contents], { type: mimeType }));
+  const file = new File([contents], filename, { type: mimeType });
+  // Installed web apps on iOS have no download manager; the share sheet offers "Save to Files".
+  if (isIos() && navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] });
+    } catch (error) {
+      const closedByUser = error instanceof DOMException && error.name === 'AbortError';
+      if (!closedByUser) throw error;
+    }
+    return;
+  }
+  const url = URL.createObjectURL(file);
   try {
     const link = document.createElement('a');
     link.href = url;

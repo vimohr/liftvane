@@ -1,55 +1,42 @@
 /**
- * Browser smoke test of the main flows, run against the production web build.
+ * Browser smoke test of the main flows, run against the production web build in Chromium with an
+ * Android profile and in WebKit with an iPhone profile.
  *
- *   npx playwright install chromium   # once
+ *   npx playwright install chromium webkit   # once
  *   npm run e2e
  *
  * 1. Load sample data, log a workout, finish it and check the summary.
  * 2. Ask the coach about the bench press with OpenRouter mocked: the model calls local tools,
  *    proposes a new target, and accepting it updates the program.
- * Screenshots go to test-results/e2e/. Exits non-zero on the first failed check.
+ * 3. Install, update and use the web app offline and in two windows (webApp.mjs).
+ * Screenshots go to test-results/e2e/. Exits non-zero if any flow fails.
  */
 import { mkdirSync } from 'node:fs';
-import { chromium, devices } from 'playwright';
-import { preview } from 'vite';
+import { checker, loadSampleData, OUT, PROFILES, serve, track } from './support.mjs';
+import { webAppFlow } from './webApp.mjs';
 
-const OUT = new URL('../../test-results/e2e/', import.meta.url).pathname;
 mkdirSync(OUT, { recursive: true });
 
-const server = await preview({ preview: { port: 4173, strictPort: false }, logLevel: 'warn' });
-const base = server.resolvedUrls.local[0];
-const browser = await chromium.launch();
-let failed = false;
-
-function check(condition, message) {
-  if (!condition) throw new Error(`Check failed: ${message}`);
-  console.log(`  ok  ${message}`);
+async function newSession(browser, device, label) {
+  // The service worker does not control a page before its first reload, so the coach flow can
+  // still intercept requests.
+  const context = await browser.newContext(device);
+  return track(await context.newPage(), label);
 }
 
-async function newPage() {
-  const context = await browser.newContext({ ...devices['Pixel 7'] });
-  const page = await context.newPage();
-  const errors = [];
-  page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
-  page.on('pageerror', (error) => errors.push(error.message));
-  const visible = (selector) => page.locator(selector).locator('visible=true').first();
-  const shot = (name) => page.screenshot({ path: `${OUT}${name}.png` });
-  return { page, errors, visible, shot };
-}
-
-async function loadSampleData({ page, visible }) {
-  await page.goto(base);
-  await page.waitForSelector('ion-tab-button');
-  await visible('ion-button[aria-label="Settings"]').click();
-  await visible('text=Try with sample data').click();
-  await page.waitForSelector('text=Sample data added', { timeout: 60_000 });
-}
-
-async function workoutFlow() {
-  console.log('Workout flow');
-  const session = await newPage();
+async function workoutFlow(browser, { name, device }, url) {
+  const check = checker(`${name} workout`);
+  const session = await newSession(browser, device, name);
   const { page, visible, shot, errors } = session;
-  await loadSampleData(session);
+  await page.addInitScript(() => {
+    window.wakeLocks = { requested: 0, released: 0 };
+    const request = async () => {
+      window.wakeLocks.requested += 1;
+      return { release: async () => void (window.wakeLocks.released += 1) };
+    };
+    Object.defineProperty(navigator, 'wakeLock', { value: { request } });
+  });
+  await loadSampleData(session, url);
   await page.goBack();
   await visible('ion-button:has-text("Start")').click();
   await page.waitForSelector('.wk-card');
@@ -61,11 +48,13 @@ async function workoutFlow() {
     'all sets of the first exercise completed',
   );
   await page.waitForSelector('.wk-rest');
-  check(true, 'rest timer started');
+  const wakeLocks = () => page.evaluate(() => window.wakeLocks);
+  check((await wakeLocks()).requested === 1, 'rest timer started and keeps the screen on');
   await shot('workout');
   await visible('ion-button:has-text("Finish")').click();
   await page.locator('ion-alert button', { hasText: /^Finish$/i }).click();
   await page.waitForSelector('text=Workout complete');
+  check((await wakeLocks()).released === 1, 'the screen may turn off again after the workout');
   await shot('summary');
   await visible('ion-modal ion-footer ion-button').click();
   await visible('ion-tab-button[tab="history"]').click();
@@ -81,9 +70,9 @@ async function workoutFlow() {
 const sse = (events) =>
   events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('') + 'data: [DONE]\n\n';
 
-async function coachFlow() {
-  console.log('Coach flow (OpenRouter mocked)');
-  const session = await newPage();
+async function coachFlow(browser, { name, device }, url) {
+  const check = checker(`${name} coach`);
+  const session = await newSession(browser, device, name);
   const { page, visible, shot, errors } = session;
   const requests = [];
   await page.route('https://openrouter.ai/api/v1/chat/completions', async (route) => {
@@ -156,7 +145,7 @@ async function coachFlow() {
     });
   });
 
-  await loadSampleData(session);
+  await loadSampleData(session, url);
   await visible('ion-toggle:has-text("Enable AI coach")').click();
   await visible('input[type="password"]').fill('sk-or-v1-mock');
   await visible('ion-button:has-text("Save")').click();
@@ -191,15 +180,24 @@ async function coachFlow() {
   await page.context().close();
 }
 
-try {
-  await workoutFlow();
-  await coachFlow();
-  console.log(`Smoke test passed. Screenshots: ${OUT}`);
-} catch (error) {
-  failed = true;
-  console.error(error);
-} finally {
-  await browser.close();
-  await new Promise((resolve) => server.httpServer.close(resolve));
-}
-process.exit(failed ? 1 : 0);
+const server = await serve();
+const results = await Promise.all(
+  PROFILES.map(async (profile) => {
+    const browser = await profile.engine.launch(profile.launch);
+    try {
+      return await Promise.allSettled([
+        workoutFlow(browser, profile, server.url),
+        coachFlow(browser, profile, server.url),
+        webAppFlow(browser, profile),
+      ]);
+    } finally {
+      await browser.close();
+    }
+  }),
+);
+await server.close();
+
+const failures = results.flat().filter((result) => result.status === 'rejected');
+for (const { reason } of failures) console.error(reason);
+if (failures.length === 0) console.log(`Smoke test passed. Screenshots: ${OUT}`);
+process.exit(failures.length === 0 ? 0 : 1);

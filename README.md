@@ -1,9 +1,12 @@
 # Liftvane
 
-A local-first strength-training app for iOS and Android, inspired by the open-source
-[GymCoach](https://github.com/Yooshyasha/gymcoach) project. Workouts, programs and progression logic
+A local-first strength-training app for iPhone and Android, inspired by the open-source
+[GymCoach](https://github.com/Yooshyasha/gymcoach) project. It runs as an installable
+[web app](#web-app-iphone-and-android) or as a native app. Workouts, programs and progression logic
 live on the phone; an optional AI coach answers questions about your training through
 [OpenRouter](https://openrouter.ai) using your own API key. See [IDEA.md](IDEA.md) for the product brief.
+
+Web app: <https://vimohr.github.io/liftvane/>
 
 The app is fully usable without AI. The coach reads your data only through a small set of local
 tools, and it cannot change anything without your approval.
@@ -36,22 +39,63 @@ tools, and it cannot change anything without your approval.
 
 ## Getting started
 
-Requirements: Node.js 22 or newer. For the native apps, also Android Studio (Android) or Xcode 16+
-on macOS (iOS).
+Requirements: Node.js 22 or newer. The web app needs nothing else. For the native apps, also Android
+Studio (Android) or Xcode 16+ on macOS (iOS).
 
 ```bash
 npm install
-npm run dev        # browser preview at http://localhost:5173
+npm run dev        # development server at http://localhost:5173
 npm run check      # typecheck + lint + unit tests (also the git pre-commit hook)
 npm run build      # production web bundle in dist/
-npm run e2e        # browser smoke test; run `npx playwright install chromium` once first
+npm run e2e        # browser tests; run `npx playwright install chromium webkit` once first
 ```
 
 To run the checks before every commit: `ln -sf ../../scripts/pre-commit.sh .git/hooks/pre-commit`.
 
-The browser preview uses the same code with a sql.js database stored in IndexedDB, so you can
-iterate on the UI without a device. In Settings, **Try with sample data** loads eight weeks of
-Upper / Lower training so the charts and the coach have something to work with.
+In the browser the app uses a sql.js database stored in IndexedDB. In Settings, **Try with sample
+data** loads eight weeks of Upper / Lower training so the charts and the coach have something to work
+with.
+
+### Web app (iPhone and Android)
+
+The production build is a progressive web app. After the first visit a service worker keeps the whole
+app, including SQLite, on the phone, so it starts and logs workouts offline.
+
+Install on an iPhone (no Xcode or App Store needed):
+
+1. Open <https://vimohr.github.io/liftvane/> in Safari.
+2. Tap Share, then **Add to Home Screen**.
+3. Start Liftvane from the home screen icon and log workouts there. The installed app does not see
+   data entered in Safari; move it with **Export backup** and **Restore backup**.
+
+Install on Android: open the address in Chrome and tap **Install** on the Today screen, or choose
+**Add to Home screen** in the Chrome menu.
+
+Differences from the native apps:
+
+- **Data** stays in the browser storage of the installed app. Removing the app or clearing the
+  website data deletes it, so export a backup now and then. The web app and the native apps keep
+  separate data.
+- **Rest timer**: the screen stays on during a rest. A web app cannot schedule a notification, so
+  there is no alert while it is in the background.
+- **API key**: kept unencrypted in the browser storage, which other pages on the same address (for
+  example `https://<user>.github.io`) can read on Android and desktop. Use a key with a low credit
+  limit.
+- **One window**: each save replaces the whole stored database, so only the most recently opened
+  window can use it. Older windows show a button to take it back.
+- **Updates**: a new version downloads in the background. The app offers it between workouts, or uses
+  it after a full restart. An update replaces only the app files. Workouts are in a separate database,
+  which a new version migrates in one transaction; if that fails, the data stays as it was.
+- **Address**: browsers tie the data to the address. Before moving the site to another domain, export
+  a backup and restore it at the new address.
+
+`dist/` is a static site with relative paths and hash routes. Any HTTPS host can serve it, also from a
+sub-path. HTTPS is required for installation and offline use (localhost is exempt).
+`.github/workflows/pages.yml` runs the checks, builds and publishes it to GitHub Pages on every push
+to `main` that changes the app. In a fork, enable it once under **Settings → Pages → Source: GitHub
+Actions**. The site contains only the app, never workout data.
+
+`node scripts/web/generate-icons.mjs` renders the icons in `public/icons/` from the SVG sources.
 
 ### Android
 
@@ -88,9 +132,9 @@ device, set your signing team in Xcode.
 ## AI coach setup
 
 1. Create an OpenRouter account and an API key at <https://openrouter.ai/keys>.
-2. In the app, open **Settings → AI coach**, enable it and paste the key. On iOS and Android the
-   key is stored in the Keychain or Keystore through `@aparajita/capacitor-secure-storage`; it is
-   never written to SQLite, logs or backups.
+2. In the app, open **Settings → AI coach**, enable it and paste the key. The native apps store it
+   in the Keychain or Keystore through `@aparajita/capacitor-secure-storage`; the web app keeps it in
+   the browser storage. It is never written to SQLite, logs or backups.
 3. Keep **Automatic free model** (`openrouter/free`, which only routes to free models that support
    tool calling) or choose a specific model from the live catalog.
 4. **Test connection** checks the key and shows today's free-request usage.
@@ -127,12 +171,13 @@ calls costs one. That is why `get_exercise_report` bundles everything needed for
 src/
 ├── training/      Pure training engine (no DB, no AI): e1RM, volume, PRs, progression, trends
 ├── db/            SQLite access
-│   ├── drivers/   capacitorSqlite (iOS/Android), sqljs (browser preview + tests)
+│   ├── drivers/   capacitorSqlite (native apps), sqljs (web app + tests)
 │   ├── migrations/ Versioned schema (PRAGMA user_version)
 │   ├── repositories/ Typed data access per aggregate
 │   ├── seed/      Built-in exercise library and program templates
 │   └── backup.ts  JSON export/restore
-├── services/      Glue between DB and engine (insights, workout review), secure storage, files
+├── services/      Glue between DB and engine (insights, workout review), secure storage, files,
+│                  service worker and single-window lock of the web app
 ├── agent/         AI layer: provider interface, OpenRouter client, tools, proposals, agent loop
 ├── app/           Ionic React UI (screens, theme, routing)
 ├── components/    Shared UI (exercise picker, SVG charts)
@@ -151,7 +196,7 @@ repositories and the engine.
 1. **Fresh repository instead of the GymCoach source tree.** GymCoach is a Next.js, Prisma and
    PostgreSQL server app. Its ideas (prescription fields, reasons attached to suggestions,
    explicit apply steps) are reused here, but no code is copied.
-2. **SQLite**: `@capacitor-community/sqlite` 8 on devices; `sql.js` for the browser preview and
+2. **SQLite**: `@capacitor-community/sqlite` 8 in the native apps; `sql.js` for the web app and
    tests, behind one small driver interface. All access is serialized, and transactions nest.
 3. **State**: SQLite is the source of truth. A `useLiveQuery` hook re-runs queries when the
    tables they read change. Zustand holds only UI state (rest timer, connectivity, key status).
@@ -172,9 +217,15 @@ repositories and the engine.
 
 ## Testing
 
-`npm run e2e` drives the production build in headless Chromium with a phone profile. It loads the
-sample data, logs and finishes a workout, then asks the coach about the bench press with OpenRouter
-mocked, accepts the proposed change and checks that the program was updated.
+`npm run e2e` drives the production build in Chromium with a Pixel 7 profile and in WebKit, the engine
+of Safari, with an iPhone 15 profile. It serves the build from a sub-path, as GitHub Pages does. The
+flows run in parallel:
+
+- load the sample data, log and finish a workout;
+- ask the coach about the bench press with OpenRouter mocked, accept the proposed change and check
+  that the program was updated;
+- cache the web app, check that Chromium can install it, update to a new version, move between two
+  windows, and reload with the server switched off.
 
 `npm test` runs the unit and integration tests against a real in-memory SQLite database (sql.js):
 
@@ -188,12 +239,13 @@ mocked, accepts the proposed change and checks that the program was updated.
 
 ## Status and next steps
 
-The IDEA.md definition-of-done flow works end to end in the browser preview (verified with
-headless Chromium) and in the tests. The debug builds were checked on an Android 16 emulator and
+The IDEA.md definition-of-done flow works end to end in the web app (verified with Chromium and
+WebKit) and in the tests. Installing the web app from Chrome, starting it without a server and
+keyboard handling were checked on an Android 16 emulator. The debug builds were checked there and on
 the iOS 27 simulator: main flows, persistence across restarts, secure key storage, the offline
 banner (Android only), rest notifications, safe areas, keyboard handling and dark mode. Still open:
 
-- run on physical devices;
+- run on physical devices, including installing the web app from Safari on an iPhone;
 - a real OpenRouter key has not been exercised yet (see questions in the hand-off);
 - supersets, a plate calculator, CSV export, and summarization of long chat histories;
 - sync/backup to iCloud or Drive, and Health integrations (IDEA.md §23).

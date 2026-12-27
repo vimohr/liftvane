@@ -8,7 +8,7 @@ export interface AppContextValue {
   platform: string;
   settings: AppSettings;
   updateSettings: (patch: DeepPartial<AppSettings>) => Promise<AppSettings>;
-  /** Writes pending browser-preview data to IndexedDB; undefined on native platforms. */
+  /** Writes pending web app data to IndexedDB; undefined on native platforms. */
   flush?: () => Promise<void>;
 }
 

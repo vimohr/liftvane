@@ -120,7 +120,7 @@ function useSettingsUpdater() {
 }
 
 function TrainingSettings() {
-  const { settings } = useApp();
+  const { settings, platform } = useApp();
   const update = useSettingsUpdater();
   const unit = settings.units;
   return (
@@ -168,6 +168,14 @@ function TrainingSettings() {
         </IonSelect>
       </IonItem>
       <PreciseRestAlerts />
+      {platform === 'web' && (
+        <IonItem>
+          <IonNote style={{ padding: '6px 0', lineHeight: 1.4 }}>
+            The rest timer keeps the screen on. The web app cannot alert you while it is in the
+            background.
+          </IonNote>
+        </IonItem>
+      )}
       <IonItem>
         <IonSelect
           label="Week starts on"
@@ -451,8 +459,8 @@ function CoachSettings() {
             <IonItem lines="none">
               <IonIcon slot="start" icon={warningOutline} color="warning" aria-hidden />
               <IonNote style={{ padding: '6px 0', lineHeight: 1.4 }}>
-                Browser preview: the key is kept in this browser’s local storage, not in secure
-                hardware storage. Use the mobile app for real keys.
+                The web app keeps the key unencrypted in this browser’s storage. Use a key with a
+                low credit limit that you can revoke.
               </IonNote>
             </IonItem>
           )}
