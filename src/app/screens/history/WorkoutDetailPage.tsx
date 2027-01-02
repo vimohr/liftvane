@@ -14,25 +14,25 @@ import {
   useIonToast,
 } from '@ionic/react';
 import { ellipsisHorizontal, trophy } from 'ionicons/icons';
+import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useApp } from '@/app/AppContext';
 import {
   durationLabel,
   effortLabel,
-  effortToRir,
   effortValue,
   errorMessage,
   formatLongDay,
   formatTime,
+  setNumberLabels,
   volumeLabel,
-  weightValue,
 } from '@/app/format';
 import { NotFoundError } from '@/db/errors';
-import { deleteSet, deleteWorkout, updateSet, updateWorkout } from '@/db/repositories/workouts';
+import { deleteWorkout, updateWorkout } from '@/db/repositories/workouts';
 import { useLiveQuery } from '@/hooks/useLiveQuery';
 import { getWorkoutReview } from '@/services/workoutReview';
-import { formatNumber, fromKg, toKg } from '@/training';
-import type { WorkoutSet } from '@/types/domain';
+import { formatNumber, fromKg } from '@/training';
+import { WorkoutEditor } from './WorkoutEditor';
 
 export function WorkoutDetailPage() {
   const { workoutId = '' } = useParams<{ workoutId: string }>();
@@ -41,6 +41,7 @@ export function WorkoutDetailPage() {
   const [presentAlert] = useIonAlert();
   const [presentSheet] = useIonActionSheet();
   const [presentToast] = useIonToast();
+  const [editing, setEditing] = useState(false);
   const review = useLiveQuery(
     async (database) => {
       try {
@@ -57,72 +58,6 @@ export function WorkoutDetailPage() {
   const fail = (error: unknown) =>
     void presentToast({ message: errorMessage(error), duration: 3000, color: 'danger' });
   const data = review.data;
-
-  const editSet = (set: WorkoutSet) =>
-    presentAlert({
-      header: `Edit set ${set.setNumber}`,
-      inputs: [
-        {
-          name: 'weight',
-          type: 'number',
-          label: settings.units,
-          placeholder: `Weight (${settings.units})`,
-          value: weightValue(set.weight, settings),
-          attributes: { inputmode: 'decimal' },
-        },
-        {
-          name: 'reps',
-          type: 'number',
-          placeholder: 'Reps',
-          value: set.reps ?? '',
-          attributes: { inputmode: 'numeric' },
-        },
-        {
-          name: 'effort',
-          type: 'number',
-          placeholder: effortLabel(settings),
-          value: effortValue(set.rir, settings),
-          attributes: { inputmode: 'decimal' },
-        },
-      ],
-      buttons: [
-        {
-          text: 'Delete set',
-          role: 'destructive',
-          handler: () => void deleteSet(db, set.id).catch(fail),
-        },
-        { text: 'Cancel', role: 'cancel' },
-        {
-          text: 'Save',
-          handler: (values: { weight: string; reps: string; effort: string }) => {
-            const weight = Number(String(values.weight).replace(',', '.'));
-            const reps = Number(values.reps);
-            const effort =
-              values.effort === '' ? null : Number(String(values.effort).replace(',', '.'));
-            if (
-              !Number.isFinite(weight) ||
-              weight < 0 ||
-              !Number.isInteger(reps) ||
-              reps < 1 ||
-              (effort !== null && !Number.isFinite(effort))
-            ) {
-              void presentToast({
-                message: 'Enter a valid weight and whole number of reps.',
-                duration: 2500,
-                color: 'warning',
-              });
-              return false;
-            }
-            void updateSet(db, set.id, {
-              weight: toKg(weight, settings.units),
-              reps,
-              rir: effort === null ? null : effortToRir(effort, settings),
-            }).catch(fail);
-            return true;
-          },
-        },
-      ],
-    });
 
   const openMenu = () =>
     presentSheet({
@@ -179,6 +114,9 @@ export function WorkoutDetailPage() {
           <IonTitle>{data?.workout.name ?? 'Workout'}</IonTitle>
           {data && (
             <IonButtons slot="end">
+              {data.workout.completedAt !== null && (
+                <IonButton onClick={() => setEditing(true)}>Edit</IonButton>
+              )}
               <IonButton onClick={() => void openMenu()} aria-label="Workout options">
                 <IonIcon slot="icon-only" icon={ellipsisHorizontal} />
               </IonButton>
@@ -211,6 +149,7 @@ export function WorkoutDetailPage() {
             {data.workout.exercises.map((exercise) => {
               const summary = data.exercises.find((item) => item.workoutExerciseId === exercise.id);
               const prSets = new Set(summary?.prs.map((pr) => pr.setNumber));
+              const labels = setNumberLabels(exercise.sets);
               return (
                 <div key={exercise.id} className="gc-card">
                   <div className="gc-spread">
@@ -223,11 +162,11 @@ export function WorkoutDetailPage() {
                     )}
                   </div>
                   <div style={{ marginTop: 6 }}>
-                    {exercise.sets.map((set) => (
+                    {exercise.sets.map((set, index) => (
                       <button
                         key={set.id}
                         type="button"
-                        onClick={() => void editSet(set)}
+                        onClick={() => setEditing(true)}
                         className="gc-spread num"
                         style={{
                           all: 'unset',
@@ -242,7 +181,7 @@ export function WorkoutDetailPage() {
                         aria-label={`Edit set ${set.setNumber}`}
                       >
                         <span className="muted" style={{ width: 28 }}>
-                          {set.isWarmup ? 'W' : set.setNumber}
+                          {labels[index]}
                         </span>
                         <span style={{ flex: 1, fontWeight: 600 }}>
                           {set.weight !== null
@@ -271,12 +210,12 @@ export function WorkoutDetailPage() {
                 </div>
               );
             })}
-            <p className="gc-list-meta" style={{ textAlign: 'center' }}>
-              Tap a set to edit it.
-            </p>
           </>
         )}
       </IonContent>
+      {editing && data && (
+        <WorkoutEditor workout={data.workout} onClose={() => setEditing(false)} />
+      )}
     </IonPage>
   );
 }

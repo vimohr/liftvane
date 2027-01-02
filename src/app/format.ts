@@ -33,6 +33,20 @@ export function effortToRir(value: number, settings: AppSettings): number {
   return settings.effortScale === 'rpe' ? 10 - value : value;
 }
 
+/** Number typed by the user, with a decimal point or comma; null when empty. */
+export function parseNumberInput(text: string): number | null | 'invalid' {
+  const normalized = text.trim().replace(',', '.');
+  if (normalized === '') return null;
+  const value = Number(normalized);
+  return Number.isFinite(value) && value >= 0 ? value : 'invalid';
+}
+
+/** Working sets are numbered 1..n; warm-up sets are labelled W. */
+export function setNumberLabels(sets: readonly { isWarmup: boolean }[]): string[] {
+  let working = 0;
+  return sets.map((set) => (set.isWarmup ? 'W' : String(++working)));
+}
+
 /** Compact "load×reps @effort"; an unloaded bodyweight set reads "BW×reps". */
 export function setLabel(
   set: { weight: number | null; reps: number | null; rir: number | null },

@@ -10,10 +10,12 @@
  *    proposes a new target, and accepting it updates the program.
  * 3. Install, update and use the web app offline and in two windows (webApp.mjs).
  * 4. Follow the weekly backup reminder, delete all data and restore it from that file (backup.mjs).
+ * 5. Edit a finished workout: times, sets and exercises (editWorkout.mjs).
  * Screenshots go to test-results/e2e/. Exits non-zero if any flow fails.
  */
 import { mkdirSync } from 'node:fs';
 import { backupFlow } from './backup.mjs';
+import { editWorkoutFlow } from './editWorkout.mjs';
 import { checker, loadSampleData, OUT, PROFILES, serve, track } from './support.mjs';
 import { webAppFlow } from './webApp.mjs';
 
@@ -192,6 +194,7 @@ const results = await Promise.all(
         coachFlow(browser, profile, server.url),
         webAppFlow(browser, profile),
         backupFlow(browser, profile, server.url),
+        editWorkoutFlow(browser, profile, server.url),
       ]);
     } finally {
       await browser.close();

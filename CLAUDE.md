@@ -41,6 +41,8 @@ and as Capacitor 8 native apps. Product brief: `IDEA.md`. Overview, decisions an
 - Loads are stored in kg; the engine and the UI work in the user's display unit.
 - Repository functions take a `SqlExecutor`; `Database` serializes access and nested
   transactions join the outer one. Never call the outer `Database` inside a transaction callback.
+- History holds only performed sets: after `finishWorkout`, every set is done and every exercise has a
+  set. Change finished workouts through `saveWorkoutEdit`, which keeps this in one transaction.
 
 ## Backups
 

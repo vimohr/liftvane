@@ -1,6 +1,6 @@
 import { IonButton, IonIcon, useIonActionSheet, useIonAlert } from '@ionic/react';
 import { addOutline, arrowDownOutline, arrowUpOutline, ellipsisHorizontal } from 'ionicons/icons';
-import { effortLabel, prescriptionLabel, weightLabel } from '@/app/format';
+import { effortLabel, prescriptionLabel, setNumberLabels, weightLabel } from '@/app/format';
 import { toKg, type PRType } from '@/training';
 import type { WorkoutExerciseDetail } from '@/types/domain';
 import type { AppSettings } from '@/types/settings';
@@ -39,17 +39,11 @@ interface ExerciseCardProps extends ExerciseCardActions {
   settings: AppSettings;
 }
 
-/** Working sets are numbered 1..n; warm-up sets are labelled W. */
-function setLabels(exercise: WorkoutExerciseDetail): string[] {
-  let working = 0;
-  return exercise.sets.map((set) => (set.isWarmup ? 'W' : String(++working)));
-}
-
 export function ExerciseCard(props: ExerciseCardProps) {
   const { exercise, index, count, context, prFlags, settings } = props;
   const [presentSheet] = useIonActionSheet();
   const [presentAlert] = useIonAlert();
-  const labels = setLabels(exercise);
+  const labels = setNumberLabels(exercise.sets);
   const target = exercise.target;
   const progression = context?.progression;
   const suggestion = progression?.suggestion;

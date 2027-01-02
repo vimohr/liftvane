@@ -18,6 +18,8 @@ tools, and it cannot change anything without your approval.
   or the last session. Also: warm-up sets, PR badges, and a rest timer that keeps an absolute end
   time and schedules a local notification. On Android 12+ the notification is on time only after
   allowing **Settings → Precise rest alerts**; otherwise Android may deliver it late.
+- **Editing finished workouts**: **Edit** on a workout in History changes its name, date, duration,
+  sets and exercises. Changes are stored together on Save; records and charts follow.
 - **Programs**: four templates (Upper / Lower, Full Body, Push / Pull / Legs, Beginner 5×5) plus a
   custom program editor with drag-to-reorder. Each exercise carries sets, rep range, target RIR,
   load, rest and a progression rule.

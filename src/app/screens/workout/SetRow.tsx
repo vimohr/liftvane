@@ -1,7 +1,7 @@
 import { IonIcon } from '@ionic/react';
 import { checkmark, trophy } from 'ionicons/icons';
 import { useState } from 'react';
-import { effortToRir, effortValue, setLabel } from '@/app/format';
+import { effortToRir, effortValue, parseNumberInput, setLabel } from '@/app/format';
 import { formatNumber, fromKg, toKg, type PRType } from '@/training';
 import type { WorkoutSet } from '@/types/domain';
 import type { AppSettings } from '@/types/settings';
@@ -42,13 +42,6 @@ interface SetRowProps {
 }
 
 const PR_LABELS: Record<PRType, string> = { weight: 'Weight PR', reps: 'Rep PR', e1rm: 'e1RM PR' };
-
-function parseNumber(text: string): number | null | 'invalid' {
-  const normalized = text.trim().replace(',', '.');
-  if (normalized === '') return null;
-  const value = Number(normalized);
-  return Number.isFinite(value) && value >= 0 ? value : 'invalid';
-}
 
 function draftFrom(set: WorkoutSet, settings: AppSettings): Draft {
   return {
@@ -92,14 +85,14 @@ export function SetRow({
   const placeholderEffort = effortValue(placeholder.rir, settings);
 
   const parsed = () => {
-    const weight = parseNumber(draft.weight);
-    const reps = parseNumber(draft.reps);
-    const effort = parseNumber(draft.effort);
+    const weight = parseNumberInput(draft.weight);
+    const reps = parseNumberInput(draft.reps);
+    const effort = parseNumberInput(draft.effort);
     return { weight, reps, effort };
   };
 
   const commitField = (field: keyof Draft) => {
-    const value = parseNumber(draft[field]);
+    const value = parseNumberInput(draft[field]);
     if (value === 'invalid') {
       onInvalid('Enter a valid number.');
       setDraft(draftFrom(set, settings));

@@ -556,6 +556,81 @@ export async function updateWorkout(
   });
 }
 
+export interface WorkoutEdit {
+  name: string;
+  startedAt: number;
+  completedAt: number;
+  /** In their new order. Entries without an id are added; stored ones that are missing are deleted. */
+  exercises: {
+    id: string | null;
+    exerciseId: string;
+    sets: {
+      id: string | null;
+      /** kg */
+      weight: number;
+      reps: number;
+      rir: number | null;
+      isWarmup: boolean;
+    }[];
+  }[];
+}
+
+/**
+ * Replaces the content of a finished workout in one transaction. As after `finishWorkout`, every
+ * set is done and every exercise has at least one set.
+ */
+export async function saveWorkoutEdit(
+  exec: SqlExecutor,
+  workoutId: string,
+  edit: WorkoutEdit,
+  now = Date.now(),
+): Promise<void> {
+  if (edit.exercises.length === 0 || edit.exercises.some(({ sets }) => sets.length === 0)) {
+    throw new ValidationError('A workout needs at least one set. You can delete it instead.');
+  }
+  if (edit.exercises.some(({ sets }) => sets.some((set) => set.reps < 1))) {
+    throw new ValidationError('Every set needs at least 1 rep.');
+  }
+  if (edit.completedAt > now) throw new ValidationError('The workout cannot end in the future.');
+  await exec.transaction(async (tx) => {
+    const current = await getWorkoutDetail(tx, workoutId);
+    if (current.completedAt === null) {
+      throw new ConflictError('This workout is still in progress.');
+    }
+    const { name, startedAt, completedAt } = edit;
+    await updateWorkout(tx, workoutId, { name, startedAt, completedAt });
+
+    const stored = new Map(current.exercises.map((exercise) => [exercise.id, exercise]));
+    const kept = new Set(edit.exercises.map((exercise) => exercise.id));
+    for (const id of stored.keys()) if (!kept.has(id)) await removeWorkoutExercise(tx, id);
+
+    for (const [index, exercise] of edit.exercises.entries()) {
+      let id = exercise.id;
+      if (id === null) {
+        id = await addWorkoutExercise(tx, workoutId, exercise.exerciseId, { initialSets: 0 });
+      } else if (!stored.has(id)) {
+        throw new NotFoundError('Workout exercise', id);
+      }
+      await replaceWorkoutExercise(tx, id, exercise.exerciseId);
+      await moveWorkoutExercise(tx, id, index);
+
+      const storedSets = new Set(stored.get(id)?.sets.map((set) => set.id));
+      const keptSets = new Set(exercise.sets.map((set) => set.id));
+      for (const setId of storedSets) if (!keptSets.has(setId)) await deleteSet(tx, setId);
+      for (const { id: setId, weight, reps, rir, isWarmup } of exercise.sets) {
+        if (setId === null) {
+          const added = await addSet(tx, id, { isWarmup });
+          await completeSet(tx, added, { weight, reps, rir }, completedAt);
+        } else if (storedSets.has(setId)) {
+          await updateSet(tx, setId, { weight, reps, rir, isWarmup });
+        } else {
+          throw new NotFoundError('Set', setId);
+        }
+      }
+    }
+  });
+}
+
 export async function listWorkoutSummaries(
   exec: SqlExecutor,
   { limit = 30, offset = 0, since }: { limit?: number; offset?: number; since?: number } = {},
