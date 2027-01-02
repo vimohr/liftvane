@@ -25,6 +25,9 @@ export type ExperienceLevel = (typeof EXPERIENCE_LEVELS)[number];
 
 export const AUTO_FREE_MODEL = 'openrouter/free';
 
+/** Days between backup reminders; 0 turns them off. */
+export const BACKUP_REMINDER_INTERVALS = [1, 7, 14, 30, 0] as const;
+
 export const aiSettingsSchema = z.object({
   enabled: z.boolean().default(false),
   provider: z.literal('openrouter').default('openrouter'),
@@ -57,6 +60,7 @@ export const appSettingsSchema = z.object({
   defaultRestSeconds: z.number().int().min(0).max(900).default(120),
   weekStartsOn: z.union([z.literal(0), z.literal(1)]).default(1),
   e1rmFormula: z.enum(['epley', 'brzycki']).default('epley'),
+  backupReminderDays: z.literal(BACKUP_REMINDER_INTERVALS).default(7),
   ai: aiSettingsSchema.prefault({}),
   profile: profileSchema.prefault({}),
 });

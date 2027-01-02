@@ -42,6 +42,15 @@ and as Capacitor 8 native apps. Product brief: `IDEA.md`. Overview, decisions an
 - Repository functions take a `SqlExecutor`; `Database` serializes access and nested
   transactions join the outer one. Never call the outer `Database` inside a transaction callback.
 
+## Backups
+
+- Create and restore backups through `services/backupReminder.ts` (`saveBackup`, `restoreSavedBackup`);
+  they record the time that the reminder uses. A closed share sheet does not count as a backup.
+- The reminder counts calendar days and stays quiet during a workout or when no workout was finished
+  since the last backup.
+- `parseBackup` refuses files with an older `schemaVersion`. The first new migration must also make
+  it read older backups, or users cannot restore the files they saved.
+
 ## Web app rules
 
 - `.github/workflows/pages.yml` publishes `dist/` to GitHub Pages, under a sub-path. Keep asset paths

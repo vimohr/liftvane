@@ -22,7 +22,7 @@ afterEach(() => {
 describe('shareTextFile in the web app', () => {
   it('opens the share sheet with the file on iOS', async () => {
     stubBrowser('iPhone');
-    await shareTextFile('backup.json', '{}');
+    expect(await shareTextFile('backup.json', '{}')).toBe(true);
     const { files } = share.mock.calls[0]![0] as { files: File[] };
     expect(files[0]).toMatchObject({ name: 'backup.json', type: 'application/json' });
     expect(await files[0]!.text()).toBe('{}');
@@ -32,14 +32,14 @@ describe('shareTextFile in the web app', () => {
   it('treats closing the share sheet as a choice, not an error', async () => {
     stubBrowser('iPhone');
     share.mockRejectedValue(new DOMException('Share canceled', 'AbortError'));
-    await expect(shareTextFile('backup.json', '{}')).resolves.toBeUndefined();
+    expect(await shareTextFile('backup.json', '{}')).toBe(false);
     share.mockRejectedValue(new DOMException('Not allowed', 'NotAllowedError'));
     await expect(shareTextFile('backup.json', '{}')).rejects.toThrow('Not allowed');
   });
 
   it('downloads the file in other browsers', async () => {
     stubBrowser('Android');
-    await shareTextFile('backup.json', '{}');
+    expect(await shareTextFile('backup.json', '{}')).toBe(true);
     expect(share).not.toHaveBeenCalled();
     expect(link.download).toBe('backup.json');
     expect(click).toHaveBeenCalledOnce();

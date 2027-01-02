@@ -27,6 +27,13 @@ describe('settings repository', () => {
     );
   });
 
+  it('asks for a weekly backup when the stored settings predate the reminder', () => {
+    expect(parseStoredSettings({ units: 'lb' })).toMatchObject({
+      units: 'lb',
+      backupReminderDays: 7,
+    });
+  });
+
   it('resets invalid stored fields to defaults instead of failing', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const settings = parseStoredSettings({

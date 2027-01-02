@@ -33,8 +33,8 @@ tools, and it cannot change anything without your approval.
   - Streaming chat with 14 tools: 11 read-only, 2 proposal tools, and 1 auto-applied coach note.
   - Proposal cards with Accept and Reject buttons, and a view of which tools each answer used.
   - Works on OpenRouter's free models.
-- **Data ownership**: JSON backup and restore, delete coach history, delete everything. Backups
-  never contain the API key.
+- **Data ownership**: JSON backup and restore with a weekly reminder (interval adjustable), delete
+  coach history, delete everything. Backups never contain the API key.
 - Works offline. Only the coach needs a network connection.
 
 ## Getting started
@@ -74,7 +74,8 @@ Install on Android: open the address in Chrome and tap **Install** on the Today 
 Differences from the native apps:
 
 - **Data** stays in the browser storage of the installed app. Removing the app or clearing the
-  website data deletes it, so export a backup now and then. The web app and the native apps keep
+  website data deletes it, so save the backup that the app asks for every week (**Settings > Your
+  data > Backup reminder** changes how often). The web app and the native apps keep
   separate data.
 - **Rest timer**: the screen stays on during a rest. A web app cannot schedule a notification, so
   there is no alert while it is in the background.

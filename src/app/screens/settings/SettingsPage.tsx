@@ -27,15 +27,16 @@ import { checkmarkCircle, keyOutline, warningOutline } from 'ionicons/icons';
 import { useEffect, useState } from 'react';
 import { fetchKeyInfo, type ModelInfo } from '@/agent/providers/openrouter';
 import { useApp } from '@/app/AppContext';
-import { errorMessage } from '@/app/format';
-import { exportBackup, restoreBackup, wipeAllData } from '@/db/backup';
+import { errorMessage, relativeDay } from '@/app/format';
+import { wipeAllData } from '@/db/backup';
 import { deleteAllConversations } from '@/db/repositories/coach';
 import { countCompletedWorkouts } from '@/db/repositories/workouts';
 import { useLiveQuery } from '@/hooks/useLiveQuery';
 import { loadDemoData } from '@/services/demoData';
 import type { DeepPartial } from '@/db/repositories/settings';
+import { getLastBackupAt, restoreSavedBackup, saveBackup } from '@/services/backupReminder';
 import { getModelCatalog } from '@/services/coach';
-import { pickTextFile, shareTextFile } from '@/services/files';
+import { pickTextFile } from '@/services/files';
 import {
   getPreciseAlertStatus,
   requestPreciseAlerts,
@@ -52,6 +53,7 @@ import { useConnectivity } from '@/state/connectivity';
 import { formatNumber } from '@/training';
 import {
   AUTO_FREE_MODEL,
+  BACKUP_REMINDER_INTERVALS,
   COACHING_STYLES,
   EXPERIENCE_LEVELS,
   INCREMENT_CLASSES,
@@ -70,6 +72,14 @@ const STYLE_LABELS: Record<CoachingStyle, string> = {
   powerlifting: 'Powerlifting',
   beginner: 'Beginner friendly',
   minimalist: 'Minimalist',
+};
+
+const REMINDER_LABELS: Record<AppSettings['backupReminderDays'], string> = {
+  1: 'Every day',
+  7: 'Every week',
+  14: 'Every 2 weeks',
+  30: 'Every 30 days',
+  0: 'Never',
 };
 
 const INCREMENT_LABELS = {
@@ -569,7 +579,8 @@ function CoachSettings() {
 }
 
 function DataSettings() {
-  const { db, flush, platform } = useApp();
+  const { db, flush, platform, settings } = useApp();
+  const update = useSettingsUpdater();
   const [presentAlert] = useIonAlert();
   const [presentToast] = useIonToast();
   const [loadingDemo, setLoadingDemo] = useState(false);
@@ -578,6 +589,7 @@ function DataSettings() {
     [],
     ['workouts'],
   );
+  const lastBackup = useLiveQuery(getLastBackupAt, [], ['settings']);
   const fail = (error: unknown) =>
     void presentToast({ message: errorMessage(error), duration: 3500, color: 'danger' });
 
@@ -600,9 +612,10 @@ function DataSettings() {
 
   const exportData = async () => {
     try {
-      const backup = await exportBackup(db);
-      const date = backup.exportedAt.slice(0, 10);
-      await shareTextFile(`liftvane-backup-${date}.json`, JSON.stringify(backup, null, 2));
+      if (await saveBackup(db)) {
+        await flush?.();
+        await presentToast({ message: 'Backup created.', duration: 2000, color: 'success' });
+      }
     } catch (error) {
       fail(error);
     }
@@ -622,7 +635,7 @@ function DataSettings() {
             text: 'Restore',
             role: 'destructive',
             handler: () => {
-              restoreBackup(db, raw)
+              restoreSavedBackup(db, raw)
                 .then(() => flush?.())
                 .then(() =>
                   presentToast({ message: 'Backup restored.', duration: 2000, color: 'success' }),
@@ -646,7 +659,25 @@ function DataSettings() {
         <IonLabel>
           <h3>Export backup</h3>
           <p>All workouts, programs and settings as JSON. Never includes your API key.</p>
+          <p>Last backup: {lastBackup.data ? relativeDay(lastBackup.data) : 'none yet'}</p>
         </IonLabel>
+      </IonItem>
+      <IonItem>
+        <IonSelect
+          label="Backup reminder"
+          value={settings.backupReminderDays}
+          onIonChange={(event) =>
+            void update({
+              backupReminderDays: event.detail.value as AppSettings['backupReminderDays'],
+            })
+          }
+        >
+          {BACKUP_REMINDER_INTERVALS.map((days) => (
+            <IonSelectOption key={days} value={days}>
+              {REMINDER_LABELS[days]}
+            </IonSelectOption>
+          ))}
+        </IonSelect>
       </IonItem>
       <IonItem button detail={false} onClick={() => void importData()}>
         <IonLabel>

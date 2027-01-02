@@ -600,6 +600,11 @@ export async function listWorkoutSummaries(
   }));
 }
 
+export async function hasWorkoutCompletedAfter(exec: SqlExecutor, time: number): Promise<boolean> {
+  const rows = await exec.query('SELECT 1 FROM workouts WHERE completed_at > ? LIMIT 1', [time]);
+  return rows.length > 0;
+}
+
 export async function countCompletedWorkouts(exec: SqlExecutor, since?: number): Promise<number> {
   const rows = await exec.query<{ count: number }>(
     `SELECT COUNT(*) AS count FROM workouts WHERE completed_at IS NOT NULL ${since === undefined ? '' : 'AND started_at >= ?'}`,

@@ -5,13 +5,14 @@ import { isIos } from './webPlatform';
 
 /**
  * Hands a text file to the user: the share sheet in the native apps and in the web app on iOS
- * (save to Files, Drive, mail, ...), or a download in other browsers.
+ * (save to Files, Drive, mail, ...), or a download in other browsers. Resolves with false if the user
+ * closed the web share sheet without choosing anything.
  */
 export async function shareTextFile(
   filename: string,
   contents: string,
   mimeType = 'application/json',
-): Promise<void> {
+): Promise<boolean> {
   if (Capacitor.isNativePlatform()) {
     const written = await Filesystem.writeFile({
       path: filename,
@@ -20,7 +21,7 @@ export async function shareTextFile(
       encoding: Encoding.UTF8,
     });
     await Share.share({ title: filename, url: written.uri, dialogTitle: 'Save backup' });
-    return;
+    return true;
   }
   const file = new File([contents], filename, { type: mimeType });
   // Installed web apps on iOS have no download manager; the share sheet offers "Save to Files".
@@ -30,8 +31,9 @@ export async function shareTextFile(
     } catch (error) {
       const closedByUser = error instanceof DOMException && error.name === 'AbortError';
       if (!closedByUser) throw error;
+      return false;
     }
-    return;
+    return true;
   }
   const url = URL.createObjectURL(file);
   try {
@@ -44,6 +46,7 @@ export async function shareTextFile(
   } finally {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
+  return true;
 }
 
 /** Lets the user pick a file and returns its text, or null if the picker was dismissed. */

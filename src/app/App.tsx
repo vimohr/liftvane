@@ -7,6 +7,7 @@ import { Suspense, use, useCallback, useEffect, useMemo, useState } from 'react'
 import { Navigate, Route } from 'react-router-dom';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { AndroidUpdateNotice } from '@/components/AndroidUpdateNotice';
+import { BackupReminder } from '@/components/BackupReminder';
 import { FatalError } from '@/components/FatalError';
 import { OpenElsewhere } from '@/components/OpenElsewhere';
 import { Splash } from '@/components/Splash';
@@ -161,6 +162,7 @@ function Bootstrapped() {
         <HardwareBackButton />
         <AndroidUpdateNotice />
         <WebAppNotices />
+        <BackupReminder />
         <IonRouterOutlet>
           <Route path="/tabs/*" element={<Tabs />} />
           <Route path="/workout" element={<WorkoutPage />} />

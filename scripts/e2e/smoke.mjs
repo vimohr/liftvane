@@ -9,9 +9,11 @@
  * 2. Ask the coach about the bench press with OpenRouter mocked: the model calls local tools,
  *    proposes a new target, and accepting it updates the program.
  * 3. Install, update and use the web app offline and in two windows (webApp.mjs).
+ * 4. Follow the weekly backup reminder, delete all data and restore it from that file (backup.mjs).
  * Screenshots go to test-results/e2e/. Exits non-zero if any flow fails.
  */
 import { mkdirSync } from 'node:fs';
+import { backupFlow } from './backup.mjs';
 import { checker, loadSampleData, OUT, PROFILES, serve, track } from './support.mjs';
 import { webAppFlow } from './webApp.mjs';
 
@@ -189,6 +191,7 @@ const results = await Promise.all(
         workoutFlow(browser, profile, server.url),
         coachFlow(browser, profile, server.url),
         webAppFlow(browser, profile),
+        backupFlow(browser, profile, server.url),
       ]);
     } finally {
       await browser.close();
